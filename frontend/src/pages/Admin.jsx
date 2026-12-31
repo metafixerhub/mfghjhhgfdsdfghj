@@ -1,0 +1,112 @@
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { API, showToast } from '../lib/api';
+
+export default function Admin() {
+  const token = localStorage.getItem('mt_admin_token');
+  const navigate = useNavigate();
+  const [orders, setOrders] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [tab, setTab] = useState('orders');
+
+  useEffect(() => {
+    if (!token) { navigate('/admin-login'); return; }
+    Promise.all([API.adminOrders(token), API.adminProducts(token)])
+      .then(([o, p]) => { setOrders(o.orders || []); setProducts(p.products || []); })
+      .catch(err => { showToast(err.message, 'danger'); navigate('/admin-login'); });
+  }, [token, navigate]);
+
+  const handleDeleteProduct = async (id) => {
+    if (!confirm('Delete this product?')) return;
+    try {
+      await API.deleteProduct(token, id);
+      setProducts(products.filter(p => p._id !== id));
+      showToast('Product deleted');
+    } catch (err) { showToast(err.message, 'danger'); }
+  };
+
+  const handleUpdateStatus = async (orderId, status) => {
+    try {
+      await API.updateOrderStatus(token, orderId, status);
+      setOrders(orders.map(o => o.orderId === orderId ? { ...o, status } : o));
+      showToast('Status updated');
+    } catch (err) { showToast(err.message, 'danger'); }
+  };
+
+  const handleLogout = () => { localStorage.removeItem('mt_admin_token'); navigate('/admin-login'); };
+
+  return (
+    <section className="section">
+      <div className="container">
+        <div className="admin-header">
+          <h2>Admin Panel</h2>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <Link to="/" className="btn btn--outline btn--sm">← Back to Site</Link>
+            <button className="btn btn--outline btn--sm" onClick={handleLogout}>Logout</button>
+          </div>
+        </div>
+
+        <div className="admin-stats">
+          <div className="stat-card"><span className="big">{orders.length}</span><span className="label">Total Orders</span></div>
+          <div className="stat-card"><span className="big">{products.length}</span><span className="label">Products</span></div>
+          <div className="stat-card"><span className="big">₹{orders.reduce((s, o) => s + (o.totalAmount || 0), 0).toFixed(0)}</span><span className="label">Total Revenue</span></div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 12, marginBottom: 24 }}>
+          <button className={'btn btn--' + (tab === 'orders' ? 'gold' : 'outline') + ' btn--sm'} onClick={() => setTab('orders')}>Orders</button>
+          <button className={'btn btn--' + (tab === 'products' ? 'gold' : 'outline') + ' btn--sm'} onClick={() => setTab('products')}>Products</button>
+        </div>
+
+        {tab === 'orders' && (
+          <div className="table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>Order ID</th><th>Customer</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                {orders.length === 0 && <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No orders yet</td></tr>}
+                {orders.map(o => (
+                  <tr key={o._id}>
+                    <td>#{o.orderId}</td>
+                    <td>{o.userEmail}</td>
+                    <td>₹{o.totalAmount?.toFixed(2)}</td>
+                    <td>{o.status}</td>
+                    <td>
+                      <select value={o.status} onChange={(e) => handleUpdateStatus(o.orderId, e.target.value)} style={{ background: 'var(--bg-elev)', color: 'var(--text)', border: '1px solid var(--border)', borderRadius: 6, padding: 6 }}>
+                        <option value="pending">pending</option>
+                        <option value="processing">processing</option>
+                        <option value="completed">completed</option>
+                        <option value="failed">failed</option>
+                        <option value="refunded">refunded</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {tab === 'products' && (
+          <div>
+            <div className="table-wrap">
+              <table className="admin-table">
+                <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Badge</th><th>Actions</th></tr></thead>
+                <tbody>
+                  {products.length === 0 && <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>No products yet</td></tr>}
+                  {products.map(p => (
+                    <tr key={p._id}>
+                      <td>{p.name}</td>
+                      <td>{p.category}</td>
+                      <td>₹{p.price}</td>
+                      <td>{p.badge || '—'}</td>
+                      <td><button className="btn btn--danger" onClick={() => handleDeleteProduct(p._id)}>Delete</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

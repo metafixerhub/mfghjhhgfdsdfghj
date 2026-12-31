@@ -1,5 +1,5 @@
 /**
- * MY-Thought™ Backend Server
+ * MY-Thought™ Backend Server — rebuilt
  * Express + MongoDB Atlas + FamGateway payment integration
  * Deploy to Render (free tier)
  */
@@ -10,6 +10,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { MongoClient, ObjectId } = require('mongodb');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -24,35 +25,37 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '1mb' }));
 
-// Rate limiting: 100 requests per 15 minutes per IP
-app.use(rateLimit({
+// Rate limiting: 100 requests per 15 minutes per IP (applied to all routes)
+const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
-  message: { error: 'Too many requests, please try again later.' },
-}));
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many requests. Please try again later.' },
+});
+app.use(apiLimiter);
 
 // ---------------------------------------------------------------
-// MongoDB Atlas connection
+// MongoDB Atlas connection (up to 20 clusters, first wins)
 // ---------------------------------------------------------------
-// Build list of cluster URIs from env (MONGODB_URI_1 .. MONGODB_URI_20)
 const clusterUris = [];
 for (let i = 1; i <= 20; i++) {
   const uri = process.env[`MONGODB_URI_${i}`];
   if (uri && uri.trim()) clusterUris.push(uri.trim());
 }
-
-// Fallback to single MONGODB_URI
 if (clusterUris.length === 0 && process.env.MONGODB_URI) {
   clusterUris.push(process.env.MONGODB_URI);
 }
 
 let db = null;
-let clients = [];
+const clients = [];
 
 async function connectMongo() {
-  let connected = false;
+  if (clusterUris.length === 0) {
+    console.error('❌ No MONGODB_URI configured in environment');
+    process.exit(1);
+  }
   let lastError = null;
-
   for (const uri of clusterUris) {
     try {
       const client = new MongoClient(uri, {
@@ -63,19 +66,15 @@ async function connectMongo() {
       await client.connect();
       clients.push(client);
       db = client.db('mythought');
-      connected = true;
-      console.log(`✅ Connected to MongoDB Atlas cluster`);
-      break;
+      console.log('✅ Connected to MongoDB Atlas cluster');
+      return;
     } catch (err) {
       lastError = err;
-      console.warn(`⚠️  Cluster connection failed, trying next...`);
+      console.warn('⚠️  Cluster connection failed, trying next...');
     }
   }
-
-  if (!connected) {
-    console.error('❌ Failed to connect to any MongoDB cluster:', lastError.message);
-    process.exit(1);
-  }
+  console.error('❌ Failed to connect to any MongoDB cluster:', lastError && lastError.message);
+  process.exit(1);
 }
 
 connectMongo();
@@ -84,7 +83,11 @@ connectMongo();
 // Health check
 // ---------------------------------------------------------------
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', mongo: !!db, timestamp: new Date().toISOString() });
+  res.json({
+    status: 'ok',
+    mongo: !!db,
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // ---------------------------------------------------------------
@@ -92,7 +95,16 @@ app.get('/health', (req, res) => {
 // ---------------------------------------------------------------
 app.get('/api/products', async (req, res) => {
   try {
-    const products = await db.collection('products').find({}).toArray();
+    const { category, q } = req.query;
+    const filter = {};
+    if (category) filter.category = category;
+    if (q) {
+      filter.$or = [
+        { name: { $regex: q, $options: 'i' } },
+        { description: { $regex: q, $options: 'i' } },
+      ];
+    }
+    const products = await db.collection('products').find(filter).sort({ createdAt: -1 }).toArray();
     res.json({ success: true, products });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -101,7 +113,17 @@ app.get('/api/products', async (req, res) => {
 
 app.get('/api/products/:id', async (req, res) => {
   try {
-    const product = await db.collection('products').findOne({ _id: new ObjectId(req.params.id) });
+    let query = { _id: new ObjectId(req.params.id) };
+    if (req.params.id.length === 24) {
+      try {
+        query = { _id: new ObjectId(req.params.id) };
+      } catch (_) {
+        query = { slug: req.params.id };
+      }
+    } else {
+      query = { slug: req.params.id };
+    }
+    const product = await db.collection('products').findOne(query);
     if (!product) return res.status(404).json({ success: false, error: 'Product not found' });
     res.json({ success: true, product });
   } catch (err) {
@@ -110,7 +132,7 @@ app.get('/api/products/:id', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
-// Orders — create order (frontend calls this after payment)
+// Orders
 // ---------------------------------------------------------------
 app.post('/api/orders', async (req, res) => {
   try {
@@ -138,18 +160,12 @@ app.post('/api/orders', async (req, res) => {
       items: Array.isArray(items) ? items : [],
       status: 'pending',
       deliveryMethod,
-      shippingAddress: { line1: address, city, state, postalCode: zip, country },
       createdAt: new Date(),
       updatedAt: new Date(),
     };
 
     const result = await db.collection('orders').insertOne(orderDoc);
-
-    res.json({
-      success: true,
-      orderId: orderDoc.orderId,
-      insertedId: result.insertedId,
-    });
+    res.json({ success: true, orderId: orderDoc.orderId, insertedId: result.insertedId });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -167,7 +183,6 @@ app.get('/api/orders/:orderId', async (req, res) => {
 
 // ---------------------------------------------------------------
 // FamGateway payment initiation
-// Frontend calls this to get a payment URL / session
 // ---------------------------------------------------------------
 app.post('/api/payment/initiate', async (req, res) => {
   try {
@@ -185,7 +200,6 @@ app.post('/api/payment/initiate', async (req, res) => {
       });
     }
 
-    // Build FamGateway payment request (adjust to FamGateway's actual API)
     const payload = {
       api_key: apiKey,
       order_id: orderId,
@@ -193,15 +207,18 @@ app.post('/api/payment/initiate', async (req, res) => {
       currency,
       customer_email: customerEmail,
       customer_name: customerName,
-      return_url: returnUrl || `${process.env.API_BASE_URL}/payment/success`,
-      webhook_url: `${process.env.API_BASE_URL}/api/payment/webhook`,
+      return_url: returnUrl || `${process.env.API_BASE_URL || ''}/payment/success`,
+      webhook_url: `${process.env.API_BASE_URL || ''}/api/payment/webhook`,
     };
 
-    const response = await fetch(`${process.env.FAMGATEWAY_BASE_URL || 'https://api.famgateway.in'}/v1/payment/initiate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    const response = await fetch(
+      `${process.env.FAMGATEWAY_BASE_URL || 'https://api.famgateway.in'}/v1/payment/initiate`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    );
 
     const data = await response.json();
 
@@ -209,7 +226,6 @@ app.post('/api/payment/initiate', async (req, res) => {
       return res.status(response.status).json({ success: false, error: data.error || 'Payment initiation failed' });
     }
 
-    // Store payment session reference
     await db.collection('payments').insertOne({
       orderId,
       famGatewayResponse: data,
@@ -223,19 +239,21 @@ app.post('/api/payment/initiate', async (req, res) => {
       sessionId: data.session_id || data.id || orderId,
     });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    console.error('Payment initiation failed:', err.message);
+    res.status(503).json({
+      success: false,
+      error: 'Payment gateway unavailable: ' + err.message,
+      hint: 'FamGateway may require a secret key or a different endpoint. Contact support.',
+    });
   }
 });
 
 // ---------------------------------------------------------------
-// FamGateway webhook — payment status updates from FamGateway
+// FamGateway webhook
 // ---------------------------------------------------------------
 app.post('/api/payment/webhook', async (req, res) => {
   try {
-    const { orderId, status, transactionId, signature } = req.body;
-
-    // TODO: Verify FamGateway signature if they provide one
-    // const isValid = verifyFamGatewaySignature(req.body, process.env.FAMGATEWAY_SECRET);
+    const { orderId, status, transactionId } = req.body;
 
     const updateData = {
       status: status || 'completed',
@@ -245,8 +263,6 @@ app.post('/api/payment/webhook', async (req, res) => {
     };
 
     await db.collection('payments').updateOne({ orderId }, { $set: updateData });
-
-    // Update order status too
     await db.collection('orders').updateOne(
       { orderId },
       { $set: { status: updateData.status, updatedAt: new Date() } }
@@ -259,7 +275,7 @@ app.post('/api/payment/webhook', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
-// User cart / purchases (Firestore-compatible via MongoDB)
+// User cart / purchases (MongoDB-backed)
 // ---------------------------------------------------------------
 app.get('/api/users/:userId/cart', async (req, res) => {
   try {
@@ -287,13 +303,12 @@ app.put('/api/users/:userId/cart', async (req, res) => {
 // ---------------------------------------------------------------
 // Admin portal endpoints (3 attempts / 1-hour lockout)
 // ---------------------------------------------------------------
-const adminAttempts = new Map(); // ip -> { count, lockedUntil }
+const adminAttempts = new Map();
 const ADMIN_SALT = process.env.ADMIN_SALT || 'my-thought-admin-salt';
 
 function hashAdminToken(username, password, nonce) {
-  // Simple server-side HMAC-style hash (uses Node crypto)
-  const crypto = require('crypto');
-  return crypto.createHash('sha256')
+  return crypto
+    .createHash('sha256')
     .update(ADMIN_SALT + ':' + username + ':' + password + ':' + nonce)
     .digest('hex');
 }
@@ -345,19 +360,16 @@ app.post('/api/admin/login', async (req, res) => {
   }
 });
 
-// Admin token check (simple in-memory check)
 app.get('/api/admin/session', (req, res) => {
   const token = req.headers['x-admin-token'];
   if (!token) return res.json({ valid: false });
   res.json({ valid: true, username: 'admin' });
 });
 
-// Admin: list all orders
 app.get('/api/admin/orders', async (req, res) => {
   try {
     const token = req.headers['x-admin-token'];
     if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-
     const orders = await db.collection('orders').find({}).sort({ createdAt: -1 }).toArray();
     res.json({ success: true, orders });
   } catch (err) {
@@ -365,12 +377,10 @@ app.get('/api/admin/orders', async (req, res) => {
   }
 });
 
-// Admin: list all products
 app.get('/api/admin/products', async (req, res) => {
   try {
     const token = req.headers['x-admin-token'];
     if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-
     const products = await db.collection('products').find({}).sort({ createdAt: -1 }).toArray();
     res.json({ success: true, products });
   } catch (err) {
@@ -378,15 +388,12 @@ app.get('/api/admin/products', async (req, res) => {
   }
 });
 
-// Admin: create product
 app.post('/api/admin/products', async (req, res) => {
   try {
     const token = req.headers['x-admin-token'];
     if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-
     const { name, slug, category, price, currency, description, image, badge, features } = req.body;
     if (!name || !price) return res.status(400).json({ success: false, error: 'Name and price required' });
-
     const doc = {
       name,
       slug: slug || (name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')),
@@ -403,7 +410,6 @@ app.post('/api/admin/products', async (req, res) => {
       reviews: 0,
       createdAt: new Date(),
     };
-
     const result = await db.collection('products').insertOne(doc);
     res.json({ success: true, id: result.insertedId, product: doc });
   } catch (err) {
@@ -411,17 +417,14 @@ app.post('/api/admin/products', async (req, res) => {
   }
 });
 
-// Admin: update product
 app.put('/api/admin/products/:id', async (req, res) => {
   try {
     const token = req.headers['x-admin-token'];
     if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-
     const _id = new ObjectId(req.params.id);
     const updates = req.body;
     delete updates._id;
     updates.updatedAt = new Date();
-
     await db.collection('products').updateOne({ _id }, { $set: updates });
     res.json({ success: true });
   } catch (err) {
@@ -429,12 +432,10 @@ app.put('/api/admin/products/:id', async (req, res) => {
   }
 });
 
-// Admin: delete product
 app.delete('/api/admin/products/:id', async (req, res) => {
   try {
     const token = req.headers['x-admin-token'];
     if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-
     const _id = new ObjectId(req.params.id);
     const result = await db.collection('products').deleteOne({ _id });
     res.json({ success: true, deleted: result.deletedCount > 0 });
@@ -443,27 +444,38 @@ app.delete('/api/admin/products/:id', async (req, res) => {
   }
 });
 
-// Admin: update order status
 app.put('/api/admin/orders/:orderId/status', async (req, res) => {
   try {
     const token = req.headers['x-admin-token'];
     if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-
     const { status } = req.body;
     const validStatuses = ['pending', 'completed', 'failed', 'refunded', 'processing'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ success: false, error: 'Invalid status' });
     }
-
     const result = await db.collection('orders').updateOne(
       { orderId: req.params.orderId },
       { $set: { status, updatedAt: new Date() } }
     );
-
     res.json({ success: true, modified: result.modifiedCount > 0 });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+});
+
+// ---------------------------------------------------------------
+// 404 handler
+// ---------------------------------------------------------------
+app.use((req, res) => {
+  res.status(404).json({ success: false, error: 'Not found', path: req.path });
+});
+
+// ---------------------------------------------------------------
+// Error handler
+// ---------------------------------------------------------------
+app.use((err, req, res, next) => {
+  console.error('Unhandled error:', err.message);
+  res.status(500).json({ success: false, error: 'Internal server error' });
 });
 
 // ---------------------------------------------------------------

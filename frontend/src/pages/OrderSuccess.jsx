@@ -1,0 +1,38 @@
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
+import { API, showToast } from '../lib/api';
+
+export default function OrderSuccess() {
+  const orderId = new URLSearchParams(window.location.search).get('orderId');
+  const navigate = useNavigate();
+  const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(!!orderId);
+
+  useEffect(() => {
+    if (!orderId) { setLoading(false); return; }
+    API.getOrder(orderId)
+      .then(d => setOrder(d.order || null))
+      .catch(() => setOrder(null))
+      .finally(() => setLoading(false));
+  }, [orderId]);
+
+  if (loading) return <section className="section"><div className="container"><p>Loading...</p></div></section>;
+  if (!order) return <section className="section"><div className="container"><h2>Order not found</h2><Link to="/explore" className="btn btn--gold">Continue Shopping</Link></div></section>;
+
+  return (
+    <section className="section">
+      <div className="container">
+        <div className="success-box">
+          <div className="icon">✅</div>
+          <h2>Order Successful</h2>
+          <p>Thank you! Your order <strong>#{order.orderId}</strong> has been received.</p>
+          <p>Total: <strong>₹{order.totalAmount?.toFixed(2)}</strong></p>
+          <p>Status: {order.status}</p>
+          <Link to="/explore" className="btn btn--gold btn--lg">Continue Shopping</Link>
+        </div>
+      </div>
+    </section>
+  );
+}
