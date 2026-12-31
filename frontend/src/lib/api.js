@@ -1,5 +1,5 @@
 /* MY-Thought API client for React */
-const API_BASE = (window.MT_API_BASE || (location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'http://localhost:3000' : 'https://mymm-apis.onrender.com')).replace(/\/$/, '');
+const API_BASE = (window.MT_API_BASE || (location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'http://localhost:3000' : 'https://mt-servid.onrender.com')).replace(/\/$/, '');
 
 export const API = {
   base: API_BASE,
