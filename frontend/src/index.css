@@ -8,12 +8,21 @@
 :root {
   /* MYThought Primary Palette */
   --mythought-bg-light: #FFFFFF;
-  --mythought-bg-dark: #000000;
+  --mythought-bg-dark: #0A0A0A;
   --mythought-text-light: #000000;
   --mythought-text-dark: #FFFFFF;
   --mythought-accent: #FFC800;
   --mythought-border-light: #E0E0E0;
   --mythought-border-dark: #333333;
+  --mythought-text-dim: #A0A0A0;
+  --mythought-bg-elev: #1A1A1A;
+
+  /* Aliases used in inline styles */
+  --bg: var(--mythought-bg-dark);
+  --bg-elev: var(--mythought-bg-elev);
+  --text: var(--mythought-text-dark);
+  --border: var(--mythought-border-dark);
+  --accent: var(--mythought-accent);
 
   /* Spacing multiples of 8 */
   --space-4: 4px;
@@ -41,6 +50,182 @@
   --transition-fast: 0.15s ease;
   --transition-base: 0.25s ease;
 }
+
+/* ─── Base Body & Global ─── */
+html { 
+  scroll-behavior: smooth; 
+  -webkit-tap-highlight-color: transparent; 
+  overflow-x: hidden;
+}
+
+body.light-mode {
+  background: var(--mythought-bg-light);
+  color: var(--mythought-text-light);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+}
+
+body.dark-mode {
+  background: var(--mythought-bg-dark);
+  color: var(--mythought-text-dark);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.6;
+}
+
+body * {
+  box-sizing: border-box;
+}
+
+a { 
+  color: inherit; 
+  text-decoration: none; 
+  -webkit-tap-highlight-color: transparent; 
+}
+
+img { 
+  max-width: 100%; 
+  height: auto; 
+  display: block; 
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: inherit;
+}
+
+button { cursor: pointer; }
+
+/* ─── Hide Default Purple/Blue Focus Rings ─── */
+:focus-visible {
+  outline: 2px solid var(--mythought-accent);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { 
+  background: var(--mythought-border-dark); 
+  border-radius: var(--radius-md); 
+}
+::-webkit-scrollbar-thumb:hover { background: var(--mythought-accent); }
+
+/* ─── Focus Styles (Replace default purple) ─── */
+button:focus, a:focus, input:focus { 
+  outline: 2px solid var(--mythought-accent);
+  outline-offset: 2px; 
+}
+
+/* ─── Riple Effect Base ─── */
+.ripple-container {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.ripple-effect {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  opacity: 0;
+  transition: width 0.4s ease, height 0.4s ease, opacity 0.2s;
+}
+
+.ripple-effect.ripple-active {
+  width: 200%;
+  height: 200%;
+  opacity: 1;
+}
+
+/* ─── Buttons ─── */
+.btn {
+  display: inline-block;
+  padding: var(--space-10) var(--space-16);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: var(--transition-base);
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+
+.btn:hover { 
+  transform: translateY(-1px); 
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+/* Gold Button with Ripple */
+.btn--gold {
+  background: var(--mythought-accent);
+  color: #000000;
+}
+
+.btn--gold:active {
+  background: #E6B800;
+  transform: scale(0.98);
+}
+
+/* Outline Button */
+.btn--outline {
+  background: transparent;
+  border: 2px solid var(--mythought-border-dark);
+  color: var(--mythought-text-dark);
+}
+
+.btn--outline:hover {
+  border-color: var(--mythought-accent);
+  color: var(--mythought-accent);
+}
+
+/* Text Button */
+.btn--text {
+  background: transparent;
+  color: var(--mythought-accent);
+  font-weight: 600;
+}
+
+/* ─── Typography & Heading Contrast ─── */
+h1, h2, h3, h4, h5, h6 {
+  margin: 0 0 var(--space-8);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Light mode: black headings, Dark mode: white headings */
+h1 { font-size: clamp(2rem, 5vw, 3rem); }
+h2 { font-size: clamp(1.75rem, 4vw, 2.5rem); }
+h3 { font-size: 1.5rem; }
+.light-mode h1, .light-mode h2, .light-mode h3, .light-mode h4, .light-mode h5, .light-mode h6 { color: var(--mythought-text-light); }
+.dark-mode h1, .dark-mode h2, .dark-mode h3, .dark-mode h4, .dark-mode h5, .dark-mode h6 { color: var(--mythought-text-dark); }
+
+p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.875rem; }
+
+/* ─── Layout Helpers ─── */
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 var(--space-16);
+}
+
+.section { padding: var(--space-48) 0; }
+
+.grid { display: grid; gap: var(--space-16); }
 
 /* ─── Base Body & Global ─── */
 html { 
@@ -223,7 +408,7 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
   left: 0;
   right: 0;
   z-index: 1000;
-  background: var(--mythought-bg-light);
+  background: var(--mythought-bg-dark);
   padding: var(--space-6) var(--space-12);
   height: 56px;
   display: flex;
@@ -231,7 +416,7 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-4);
-  border-bottom: 1px solid var(--mythought-border-light);
+  border-bottom: 1px solid var(--mythought-border-dark);
 }
 
 .site-header .logo {
@@ -285,12 +470,12 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
   bottom: 0;
   width: 280px;
   max-width: 80vw;
-  background: var(--mythought-bg-light);
+  background: var(--mythought-bg-dark);
   z-index: 999;
   padding: var(--space-20);
   transform: translateX(100%);
   transition: transform var(--transition-base) ease-in-out;
-  border-left: 1px solid var(--mythought-border-light);
+  border-left: 1px solid var(--mythought-border-dark);
   overflow-y: auto;
 }
 
@@ -432,7 +617,7 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 
 .product-image { 
   height: 180px; 
-  background: var(--mythought-bg-light); 
+  background: var(--mythought-bg-elev); 
   display: flex; 
   align-items: center; 
   justify-content: center; 
@@ -455,7 +640,7 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 .product-title { 
   font-size: 0.875rem; 
   margin: 0 0 var(--space-4); 
-  color: var(--mythought-text-light); 
+  color: var(--mythought-text-dark); 
   height: 36px; 
   overflow: hidden; 
 }
@@ -487,10 +672,11 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 }
 
 .auth-card {
-  background: var(--mythought-bg-light);
+  background: var(--mythought-bg-dark);
   padding: var(--space-32) var(--space-24);
   border-radius: var(--radius-lg);
   width: 100%;
+  border: 1px solid var(--mythought-border-dark);
 }
 
 .auth-card h2 { 
@@ -521,9 +707,9 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 .form-control {
   width: 100%;
   padding: var(--space-10) var(--space-12);
-  border: 1px solid var(--mythought-border-light);
+  border: 1px solid var(--mythought-border-dark);
   border-radius: var(--radius-md);
-  background: transparent;
+  background: var(--mythought-bg-elev);
   color: var(--mythought-text-dark);
   font-size: 0.875rem;
   transition: var(--transition-fast);
