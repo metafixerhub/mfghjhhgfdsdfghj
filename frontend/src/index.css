@@ -555,45 +555,43 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 
 /* ─── Category Cards (Fixed Content) ─── */
 .cat-card {
-  background: var(--mythought-bg-dark);
+  background: var(--mythought-bg-elev);
   border: 1px solid var(--mythought-border-dark);
   border-radius: var(--radius-lg);
   padding: var(--space-20);
   text-align: center;
   transition: var(--transition-base);
-  color: var(--mythought-text-light);
+  color: var(--mythought-text-dark);
   min-height: 180px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  align-items: center;
+}
+
+.cat-card h3 {
+  margin: 0 0 var(--space-4);
+  font-size: 1rem;
+  color: var(--mythought-text-dark);
+}
+
+.cat-count {
+  margin-top: var(--space-8);
+  font-size: 0.75rem;
+  color: var(--mythought-text-dim);
+}
+
+.cat-arrow {
+  margin-top: var(--space-4);
+  font-size: 1.2rem;
+  color: var(--mythought-accent);
+  font-weight: 700;
 }
 
 .cat-card:hover { 
   border-color: var(--mythought-accent); 
   transform: translateY(-4px); 
-}
-
-.cat-icon { 
-  font-size: 2rem; 
-  margin: 0 0 var(--space-8); 
-}
-
-.cat-card h3 { 
-  margin: 0 0 var(--space-4); 
-  font-size: 1rem; 
-}
-
-.cat-card p { 
-  margin: 0; 
-  font-size: 0.75rem; 
-  color: var(--mythought-text-dim); 
-}
-
-/* Category Count Badge */
-.cat-count {
-  margin-top: var(--space-8);
-  font-size: 0.75rem;
-  color: var(--mythought-text-dim);
+  background: var(--mythought-bg-dark);
 }
 
 /* ─── Products Grid ─── */

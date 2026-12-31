@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import LoadingOverlay from '../components/LoadingOverlay';
 
-const API_BASE = window.MT_API_BASE || 'https://mymm-apis.onrender.com';
+const API_BASE = window.MT_API_BASE || 'https://mt-servid.onrender.com';
 
 const FALLBACK_PRODUCTS = [
   { _id: 'p1', name: 'AI Prompt Library v2', category: 'AI Tools', price: 999, description: '500+ premium AI prompts across 12 use cases. Copy-paste and go.', badge: 'NEW' },
@@ -97,12 +97,12 @@ export default function Home() {
               <p className="section-subtitle">Find exactly what you need — from AI tools to design templates.</p>
             </div>
             <div className="categories-grid">
-              <Link to="/explore?cat=ai" className="cat-card"><div className="cat-icon">🤖</div><h3>AI Tools</h3></Link>
-              <Link to="/explore?cat=design" className="cat-card"><div className="cat-icon">🎨</div><h3>Design</h3></Link>
-              <Link to="/explore?cat=templates" className="cat-card"><div className="cat-icon">📄</div><h3>Templates</h3></Link>
-              <Link to="/explore?cat=ebooks" className="cat-card"><div className="cat-icon">📖</div><h3>eBooks</h3></Link>
-              <Link to="/explore?cat=business" className="cat-card"><div className="cat-icon">💼</div><h3>Business</h3></Link>
-              <Link to="/explore?cat=free" className="cat-card"><div className="cat-icon">🆓</div><h3>Free Resources</h3></Link>
+              <Link to="/explore?cat=ai" className="cat-card"><div className="cat-icon">🤖</div><h3>AI Tools</h3><span className="cat-count">12 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=design" className="cat-card"><div className="cat-icon">🎨</div><h3>Design</h3><span className="cat-count">8 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=templates" className="cat-card"><div className="cat-icon">📄</div><h3>Templates</h3><span className="cat-count">15 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=ebooks" className="cat-card"><div className="cat-icon">📖</div><h3>eBooks</h3><span className="cat-count">6 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=business" className="cat-card"><div className="cat-icon">💼</div><h3>Business</h3><span className="cat-count">4 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=free" className="cat-card"><div className="cat-icon">🆓</div><h3>Free Resources</h3><span className="cat-count">10 products</span><span className="cat-arrow">→</span></Link>
             </div>
           </div>
         </section>
