@@ -18,7 +18,7 @@
 <!-- Firebase Authentication -->
 <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-auth-compat.js"></script>
 <!-- Firebase Firestore -->
-<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+<script src="js/api.js"></script>
 
 <!-- Firebase Configuration (from user provided) -->
 <script>
@@ -162,14 +162,12 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
-import { onAuthStateChanged, signOut } from "firebase/auth";
-import { getFirestore, doc, getDoc, addDoc, collection, updateDoc } from "firebase/firestore";
+import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const analytics = getAnalytics(app);
 const auth = getAuth(app);
-const db = getFirestore(app);
 
 // Firebase config object - already defined above
 const firebaseConfig = {
@@ -186,24 +184,20 @@ const firebaseConfig = {
 document.addEventListener('DOMContentLoaded', function () {
   const unsub = onAuthStateChanged(auth, (user) => {
     if (user) {
-      // User is logged in - fetch their cart from Firestore
-      const userDoc = await doc(db, 'users', user.uid).get();
-      if (userDoc.exists) {
-        const userData = userDoc.data();
-        const cart = userData.cart || [];
+      // User is logged in - show checkout form with their cart from localStorage
+      const cart = JSON.parse(localStorage.getItem('mt_cart_items') || '[]');
+      
+      if (cart && cart.length > 0) {
+        // Show checkout form
+        document.getElementById('auth-buttons-checkout-guest').style.display = 'none';
+        document.getElementById('auth-buttons-checkout-logged-in').style.display = 'block';
         
-        if (cart && cart.length > 0) {
-          // Show checkout form
-          document.getElementById('auth-buttons-checkout-guest').style.display = 'none';
-          document.getElementById('auth-buttons-checkout-logged-in').style.display = 'block';
-          
-          // Render cart items and calculate total
-          renderCheckoutCart(cart);
-        } else {
-          // Empty cart - show empty state
-          document.getElementById('auth-buttons-checkout-guest').style.display = 'block';
-          document.getElementById('auth-buttons-checkout-logged-in').style.display = 'none';
-        }
+        // Render cart items and calculate total
+        renderCheckoutCart(cart);
+      } else {
+        // Empty cart - show empty state
+        document.getElementById('auth-buttons-checkout-guest').style.display = 'block';
+        document.getElementById('auth-buttons-checkout-logged-in').style.display = 'none';
       }
     } else {
       // User not logged in - show guest checkout
@@ -285,26 +279,26 @@ document.addEventListener('DOMContentLoaded', function () {
       return;
     }
     
-    // Get cart from user's Firestore data
-    const userDoc = await doc(db, 'users', user.uid).get();
-    if (userDoc.exists) {
-      const userData = userDoc.data();
-      const cart = userData.cart || [];
+    // Get cart from localStorage (cart stored on frontend)
+    const cart = JSON.parse(localStorage.getItem('mt_cart_items') || '[]');
       
-      // Create order in Firestore
-      const orderId = 'MT-' + Date.now().toString(36).toUpperCase().substring(0, 8);
-      
-      await addDoc(collection(db, 'orders'), {
-        orderId: orderId,
+      // Create order via backend API (MongoDB + FamGateway)
+    const orderId = 'MT-' + Date.now().toString(36).toUpperCase().substring(0, 8);
+    
+    const orderRes = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderId,
         userId: user.uid,
         userName: name,
         userEmail: email,
-        country: country,
-        address: address,
-        city: city,
-        state: state,
-        zip: zip,
-        paymentMethod: paymentMethod,
+        country,
+        address,
+        city,
+        state,
+        zip,
+        paymentMethod,
         totalAmount: parseFloat(document.getElementById('checkout-form').dataset.total) || 0,
         items: cart.map(item => ({
           productId: item.productId || 'unknown',
@@ -312,25 +306,36 @@ document.addEventListener('DOMContentLoaded', function () {
           price: item.price || 0,
           quantity: item.quantity || 1
         })),
-        status: 'pending',
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        deliveryMethod: 'digital',
-        shippingAddress: {
-          line1: address,
-          city: city,
-          state: state,
-          postalCode: zip,
-          country: country
-        }
-      });
-      
-      // Clear user's cart
-      await updateDoc(doc(db, 'users', user.uid), {
-        cart: []
-      });
-      
-      // Show order success - navigate to ordersuccess.html
+        deliveryMethod: 'digital'
+      })
+    });
+    const orderData = await orderRes.json();
+    if (!orderData.success) throw new Error(orderData.error || 'Order creation failed');
+    
+    // Initiate FamGateway payment
+    const payRes = await fetch('/api/payment/initiate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        orderId,
+        amount: parseFloat(document.getElementById('checkout-form').dataset.total) || 0,
+        currency: 'INR',
+        customerEmail: email,
+        customerName: name,
+        returnUrl: window.location.origin + '/ordersuccess.html?orderId=' + orderId
+      })
+    });
+    const payData = await payRes.json();
+    
+    // Clear user's cart (localStorage + backend)
+    localStorage.removeItem('mt_cart');
+    
+    if (payData.success && payData.paymentUrl) {
+      window.location.href = payData.paymentUrl;
+    } else {
+      // Fallback: go to order success page
       window.location.href = 'ordersuccess.html?orderId=' + orderId;
+    }
     }
   });
 });
