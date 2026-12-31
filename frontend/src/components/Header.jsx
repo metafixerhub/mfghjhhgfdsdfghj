@@ -15,7 +15,8 @@ export default function Header() {
   };
 
   return (
-    <header className="site-header">
+    <>
+      <header className="site-header">
       <div className="container">
         <Link to="/" className="logo">
           <span>MY</span><span className="accent">Thought</span>
@@ -85,5 +86,7 @@ export default function Header() {
         <Link to="/explore?cat=free" style={{ color: 'var(--accent)' }}>Free Resources</Link>
       </div>
     </div>
+    </>
+  );
   );
 }
