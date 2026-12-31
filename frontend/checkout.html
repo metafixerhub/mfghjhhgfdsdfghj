@@ -42,14 +42,14 @@
 
 <header class="site-header">
   <div class="container">
-    <a href="index.html" class="logo"><span class="mark">M</span> MY<span class="accent">Thought</span></a>
+    <a href="/index" class="logo"><span class="mark">M</span> MY<span class="accent">Thought</span></a>
     <nav class="nav-links">
-      <a href="index.html">Home</a>
-      <a href="explore.html">Explore</a>
-      <a href="categories.html">Categories</a>
-      <a href="free.html">Free Resources</a>
-      <a href="about.html">About</a>
-      <a href="contact.html">Contact</a>
+      <a href="/index">Home</a>
+      <a href="/explore">Explore</a>
+      <a href="/categories">Categories</a>
+      <a href="/free">Free Resources</a>
+      <a href="/about">About</a>
+      <a href="/contact">Contact</a>
     </nav>
     <div class="nav-actions">
       <div class="search-bar" style="width:200px;">
@@ -62,7 +62,7 @@
             <span style="font-size:3rem;">🛒</span>
             <h3 style="margin:16px 0;">Sign in to checkout</h3>
             <p>Please sign in to complete your purchase.</p>
-            <a href="login.html" class="btn btn--gold btn--sm">Sign In</a>
+            <a href="/login" class="btn btn--gold btn--sm">Sign In</a>
           </div>
         </div>
         <div id="auth-buttons-checkout-logged-in" style="display:none;">
@@ -112,7 +112,7 @@
       <h2 style="text-align:center;margin-bottom:24px;">Your Cart is Empty</h2>
       <p style="color:var(--grey-soft);text-align:center;font-size:var(--fs-base);margin-bottom:16px;">Add products to your cart to proceed to checkout.</p>
       <div style="text-align:center;">
-        <a href="explore.html" class="btn btn--gold btn--full">Continue Shopping</a>
+        <a href="/explore" class="btn btn--gold btn--full">Continue Shopping</a>
       </div>
     </div>
   </div>
@@ -217,7 +217,7 @@
           currency: 'INR',
           customerEmail: email,
           customerName: name,
-          returnUrl: window.location.origin + '/ordersuccess.html?orderId=' + orderId
+          returnUrl: window.location.origin + '/ordersuccess?orderId=' + orderId
         })
       });
       const payData = await payRes.json();
@@ -228,7 +228,7 @@
       if (payData.success && payData.paymentUrl) {
         window.location.href = payData.paymentUrl;
       } else {
-        window.location.href = 'ordersuccess.html?orderId=' + orderId;
+        window.location.href = 'ordersuccess?orderId=' + orderId;
       }
     } catch (err) {
       console.error(err);
@@ -261,20 +261,20 @@
       </div>
       <div class="footer-col">
         <h4>Legal</h4>
-        <a href="privacy.html">Privacy Policy</a>
-        <a href="refund.html">Refund Policy</a>
-        <a href="terms.html">Terms &amp; Conditions</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/refund">Refund Policy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
       </div>
       <div class="footer-col">
         <h4>Support</h4>
-        <a href="help.html">Help &amp; Support</a>
-        <a href="contact.html">Contact Us</a>
+        <a href="/help">Help &amp; Support</a>
+        <a href="/contact">Contact Us</a>
       </div>
       <div class="footer-col">
         <h4>Legal</h4>
-        <a href="privacy.html">Privacy Policy</a>
-        <a href="refund.html">Refund Policy</a>
-        <a href="terms.html">Terms &amp; Conditions</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/refund">Refund Policy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
       </div>
     </div>
     <div class="footer-bottom">

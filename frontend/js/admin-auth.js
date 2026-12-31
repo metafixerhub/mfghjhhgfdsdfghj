@@ -1,6 +1,6 @@
 /**
  * MY-Thought™ Admin Portal — frontend
- * Requires: admin/admin.html + backend /api/admin endpoints
+ * Requires: /admin (admin.html) + backend /api/admin endpoints
  * 3 failed attempts = 1 hour lockout
  */
 
@@ -109,7 +109,7 @@
 
       registerSuccess();
       setSession(data.token || 'admin-ok');
-      window.location.href = 'admin.html?dashboard=1';
+      window.location.href = '/admin';
       return true;
     } catch (err) {
       console.error(err);

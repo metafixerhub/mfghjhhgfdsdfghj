@@ -139,7 +139,7 @@
 
   // Check session on load
   if (!AdminAuth.isLoggedIn()) {
-    window.location.href = 'admin-login.html';
+    window.location.href = '/';
   }
 
   // Auth session header
@@ -163,7 +163,7 @@
   // Logout
   document.getElementById('admin-logout').addEventListener('click', () => {
     AdminAuth.clearSession();
-    window.location.href = 'admin-login.html';
+    window.location.href = '/';
   });
 
   // Load orders

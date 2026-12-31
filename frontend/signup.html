@@ -42,14 +42,14 @@
 
 <header class="site-header">
   <div class="container">
-    <a href="index.html" class="logo"><span class="mark">M</span> MY<span class="accent">Thought</span></a>
+    <a href="/index" class="logo"><span class="mark">M</span> MY<span class="accent">Thought</span></a>
     <nav class="nav-links">
-      <a href="index.html">Home</a>
-      <a href="explore.html">Explore</a>
-      <a href="categories.html">Categories</a>
-      <a href="free.html">Free Resources</a>
-      <a href="about.html">About</a>
-      <a href="contact.html">Contact</a>
+      <a href="/index">Home</a>
+      <a href="/explore">Explore</a>
+      <a href="/categories">Categories</a>
+      <a href="/free">Free Resources</a>
+      <a href="/about">About</a>
+      <a href="/contact">Contact</a>
     </nav>
     <div class="nav-actions">
       <div class="search-bar" style="width:200px;">
@@ -57,8 +57,8 @@
         <button aria-label="Search">⌕</button>
       </div>
       <div id="auth-buttons-signup">
-        <a href="wishlist.html" class="icon-btn" aria-label="Wishlist">♡<span class="badge">0</span></a>
-        <a href="cart.html" class="icon-btn" aria-label="Cart">🛒<span class="badge cart-count">0</span></a>
+        <a href="/wishlist" class="icon-btn" aria-label="Wishlist">♡<span class="badge">0</span></a>
+        <a href="/cart" class="icon-btn" aria-label="Cart">🛒<span class="badge cart-count">0</span></a>
         <button class="btn btn--gold btn--sm">Sign In</button>
       </div>
       <div id="auth-buttons-logged-in-signup" style="display:none;">
@@ -74,15 +74,15 @@
 
 <div class="mobile-drawer" id="mobileDrawer">
   <div class="mobile-drawer-panel">
-    <a href="index.html">Home</a>
-    <a href="explore.html">Explore Products</a>
-    <a href="categories.html">Categories</a>
-    <a href="free.html">Free Resources</a>
-    <a href="about.html">About</a>
-    <a href="contact.html">Contact</a>
-    <a href="dashboard.html">Dashboard</a>
-    <a href="cart.html">Shopping Cart</a>
-    <a href="wishlist.html">Wishlist</a>
+    <a href="/index">Home</a>
+    <a href="/explore">Explore Products</a>
+    <a href="/categories">Categories</a>
+    <a href="/free">Free Resources</a>
+    <a href="/about">About</a>
+    <a href="/contact">Contact</a>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/cart">Shopping Cart</a>
+    <a href="/wishlist">Wishlist</a>
   </div>
 </div>
 
@@ -107,7 +107,7 @@
         <button type="submit" class="btn btn--gold btn--full btn--lg">Create Account</button>
       </form>
       <p class="text-center mt-40" style="color:var(--grey-soft);font-size:var(--fs-sm);">
-        Already have an account? <a href="login.html" style="color:var(--gold);font-weight:600;">Sign In</a>
+        Already have an account? <a href="/login" style="color:var(--gold);font-weight:600;">Sign In</a>
       </p>
     </div>
   </div>
@@ -153,7 +153,7 @@
       showToast('Account created successfully ✓. Welcome, ' + name + '!');
 
       setTimeout(() => {
-        window.location.href = 'index.html';
+        window.location.href = '/';
       }, 2000);
     } catch (error) {
       console.error(error);
@@ -192,23 +192,23 @@
       </div>
       <div class="footer-col">
         <h4>Explore</h4>
-        <a href="explore.html">All Products</a>
-        <a href="categories.html">Categories</a>
-        <a href="bundles.html">Bundles &amp; Kits</a>
-        <a href="free.html">Free Resources</a>
+        <a href="/explore">All Products</a>
+        <a href="/categories">Categories</a>
+        <a href="/bundles">Bundles &amp; Kits</a>
+        <a href="/free">Free Resources</a>
       </div>
       <div class="footer-col">
         <h4>Support</h4>
-        <a href="contact.html">Contact Us</a>
-        <a href="faq.html">FAQ</a>
-        <a href="help.html">Help &amp; Support</a>
-        <a href="refund.html">Refund Policy</a>
+        <a href="/contact">Contact Us</a>
+        <a href="/faq">FAQ</a>
+        <a href="/help">Help &amp; Support</a>
+        <a href="/refund">Refund Policy</a>
       </div>
       <div class="footer-col">
         <h4>Legal</h4>
-        <a href="privacy.html">Privacy Policy</a>
-        <a href="terms.html">Terms &amp; Conditions</a>
-        <a href="about.html">About Us</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms &amp; Conditions</a>
+        <a href="/about">About Us</a>
       </div>
     </div>
     <div class="footer-bottom">
