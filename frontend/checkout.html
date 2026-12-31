@@ -18,16 +18,12 @@
 <!-- Firebase Authentication -->
 <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-auth-compat.js"></script>
 <!-- Firebase Firestore -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+<!-- API helper -->
 <script src="js/api.js"></script>
 
-<!-- Firebase Configuration (from user provided) -->
+<!-- Firebase Configuration -->
 <script>
-  // Import the functions you need from the SDKs you need
-  import { initializeApp } from "firebase/app";
-  import { getAnalytics } from "firebase/analytics";
-  
-  // Your web app's Firebase configuration
-  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
   const firebaseConfig = {
     apiKey: "AIzaSyAVopDHwr10OUIA4MMURQi1V6CGLqLeduQ",
     authDomain: "metafixerhub-56de2.firebaseapp.com",
@@ -38,9 +34,10 @@
     measurementId: "G-3TJCN3EH2Y"
   };
 
-  // Initialize Firebase
-  const app = initializeApp(firebaseConfig);
-  const analytics = getAnalytics(app);
+  const app = firebase.initializeApp(firebaseConfig);
+  const analytics = firebase.analytics(app);
+  const auth = firebase.auth(app);
+  const db = firebase.firestore(app);
 </script>
 
 <header class="site-header">
@@ -60,7 +57,6 @@
         <button aria-label="Search">⌕</button>
       </div>
       <div id="auth-buttons-checkout">
-        <!-- NOT logged in -->
         <div id="auth-buttons-checkout-guest">
           <div class="glass-card" style="padding:48px 20px;text-align:center;color:var(--grey-muted);">
             <span style="font-size:3rem;">🛒</span>
@@ -69,22 +65,13 @@
             <a href="login.html" class="btn btn--gold btn--sm">Sign In</a>
           </div>
         </div>
-        <!-- LOGGED IN -->
         <div id="auth-buttons-checkout-logged-in" style="display:none;">
           <div class="glass-card" style="max-width:600px;margin:0 auto;">
             <h3 style="text-align:center;margin-bottom:24px;">Shipping &amp; Payment</h3>
-            
             <form id="checkout-form">
-              <div class="form-group">
-                <label>Full Name</label>
-                <input type="text" class="form-control" id="checkout-name" placeholder="Your full name" required />
-              </div>
-              <div class="form-group">
-                <label>Email Address</label>
-                <input type="email" class="form-control" id="checkout-email" placeholder="you@email.com" required />
-              </div>
-              <div class="form-group">
-                <label>Country</label>
+              <div class="form-group"><label>Full Name</label><input type="text" class="form-control" id="checkout-name" placeholder="Your full name" required /></div>
+              <div class="form-group"><label>Email Address</label><input type="email" class="form-control" id="checkout-email" placeholder="you@email.com" required /></div>
+              <div class="form-group"><label>Country</label>
                 <select class="form-control" id="checkout-country" required>
                   <option value="IN">India (₹)</option>
                   <option value="US">United States ($)</option>
@@ -94,46 +81,19 @@
                   <option value="AU">Australia (AUD)</option>
                 </select>
               </div>
-              <div class="form-group">
-                <label>Address</label>
-                <input type="text" class="form-control" id="checkout-address" placeholder="Street address, apartment, suite" required />
-              </div>
-              <div class="form-group">
-                <label>City</label>
-                <input type="text" class="form-control" id="checkout-city" placeholder="City" required />
-              </div>
-              <div class="form-group">
-                <label>State/Province</label>
-                <input type="text" class="form-control" id="checkout-state" placeholder="State/Province" required />
-              </div>
-              <div class="form-group">
-                <label>Postal Code</label>
-                <input type="text" class="form-control" id="checkout-zip" placeholder="Postal code" required />
-              </div>
+              <div class="form-group"><label>Address</label><input type="text" class="form-control" id="checkout-address" placeholder="Street address, apartment, suite" required /></div>
+              <div class="form-group"><label>City</label><input type="text" class="form-control" id="checkout-city" placeholder="City" required /></div>
+              <div class="form-group"><label>State/Province</label><input type="text" class="form-control" id="checkout-state" placeholder="State/Province" required /></div>
+              <div class="form-group"><label>Postal Code</label><input type="text" class="form-control" id="checkout-zip" placeholder="Postal code" required /></div>
             </form>
-            
             <h4 style="margin:32px 0 16px;">Payment Method</h4>
             <div style="display:flex;gap:12px;margin-bottom:16px;">
-              <label class="form-check">
-                <input type="radio" name="payment" class="form-check-input" value="upi" checked />
-                <span>UPI</span>
-              </label>
-              <label class="form-check">
-                <input type="radio" name="payment" class="form-check-input" value="card" />
-                <span>Card</span>
-              </label>
-              <label class="form-check">
-                <input type="radio" name="payment" class="form-check-input" value="netbanking" />
-                <span>Net Banking</span>
-              </label>
+              <label class="form-check"><input type="radio" name="payment" class="form-check-input" value="upi" checked /><span>UPI</span></label>
+              <label class="form-check"><input type="radio" name="payment" class="form-check-input" value="card" /><span>Card</span></label>
+              <label class="form-check"><input type="radio" name="payment" class="form-check-input" value="netbanking" /><span>Net Banking</span></label>
             </div>
-            
-            <div id="payment-details">
-              <!-- Will show UPI QR or card fields based on selection -->
-            </div>
-            
+            <div id="payment-details"></div>
             <hr style="margin:24px 0;">
-            
             <div style="text-align:center;">
               <p style="color:var(--grey-soft);font-size:var(--fs-sm);margin-bottom:8px;">100% Secure Payment</p>
               <button type="submit" class="btn btn--gold btn--full btn--lg" id="place-order-btn">Place Order</button>
@@ -159,112 +119,49 @@
 </div>
 
 <script>
-// Import the functions you need from the SDKs you need
-import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
-import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
+  const API_BASE = window.MT_API_BASE || 'https://mymm-apis.onrender.com';
+  let currentUser = null;
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
-const analytics = getAnalytics(app);
-const auth = getAuth(app);
-
-// Firebase config object - already defined above
-const firebaseConfig = {
-  apiKey: "AIzaSyAVopDHwr10OUIA4MMURQi1V6CGLqLeduQ",
-  authDomain: "metafixerhub-56de2.firebaseapp.com",
-  projectId: "metafixerhub-56de2",
-  storageBucket: "metafixerhub-56de2.firebasestorage.app",
-  messagingSenderId: "218288959328",
-  appId: "1:218288959328:web:cdc960cceab90d5b02f805",
-  measurementId: "G-3TJCN3EH2Y"
-};
-
-// Auth state listener
-document.addEventListener('DOMContentLoaded', function () {
-  const unsub = onAuthStateChanged(auth, (user) => {
+  auth.onAuthStateChanged((user) => {
     if (user) {
-      // User is logged in - show checkout form with their cart from localStorage
+      currentUser = user;
       const cart = JSON.parse(localStorage.getItem('mt_cart_items') || '[]');
-      
       if (cart && cart.length > 0) {
-        // Show checkout form
         document.getElementById('auth-buttons-checkout-guest').style.display = 'none';
         document.getElementById('auth-buttons-checkout-logged-in').style.display = 'block';
-        
-        // Render cart items and calculate total
         renderCheckoutCart(cart);
       } else {
-        // Empty cart - show empty state
         document.getElementById('auth-buttons-checkout-guest').style.display = 'block';
         document.getElementById('auth-buttons-checkout-logged-in').style.display = 'none';
       }
     } else {
-      // User not logged in - show guest checkout
+      currentUser = null;
       document.getElementById('auth-buttons-checkout-guest').style.display = 'block';
       document.getElementById('auth-buttons-checkout-logged-in').style.display = 'none';
     }
   });
 
-  // Render cart items for checkout
   function renderCheckoutCart(items) {
     const total = items.reduce((sum, item) => sum + (item.price * (item.quantity || 1) || 0), 0);
-    // Store total on the form for later use
     document.getElementById('checkout-form').dataset.total = total;
-    
-    // Show payment details based on selected method
     const paymentRadios = document.querySelectorAll('input[name="payment"]');
     paymentRadios.forEach(radio => {
       radio.addEventListener('change', function () {
         const paymentDetails = document.getElementById('payment-details');
         paymentDetails.innerHTML = '';
-        
         if (this.value === 'upi') {
-          paymentDetails.innerHTML = `
-            <p>Scan QR code to pay via UPI:</p>
-            <img src="https://api.qrserver.com/v1/create-qr-code/?data=UPI:mythought@upi&size=200x200" alt="UPI QR Code" style="width:150px;margin:16px auto;display:block;">
-            <p>UPI ID: mythought@upi</p>
-            <p>Total: ₹${total}</p>
-          `;
+          paymentDetails.innerHTML = '<p>Scan QR code to pay via UPI:</p><img src="https://api.qrserver.com/v1/create-qr-code/?data=UPI:mythought@upi&size=200x200" alt="UPI QR Code" style="width:150px;margin:16px auto;display:block;"><p>UPI ID: mythought@upi</p><p>Total: ₹' + total + '</p>';
         } else if (this.value === 'card') {
-          paymentDetails.innerHTML = `
-            <p>Enter card details to complete payment:</p>
-            <div style="background:var(--bg-card);padding:24px;border-radius:var(--radius-md);margin:16px 0;">
-              <div style="margin-bottom:12px;">
-                <span>Card Number</span>
-                <input type="text" placeholder="1234 5678 9012 3456" style="width:100%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);" />
-              </div>
-              <div style="margin-bottom:12px;">
-                <span>Expiry</span>
-                <input type="text" placeholder="MM/YY" style="width:48%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);" />
-                <span style="margin-left:8px;width:48%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);">CVV</span>
-              </div>
-              <div style="margin-bottom:12px;">
-                <span>Name on Card</span>
-                <input type="text" placeholder="Same as full name" style="width:100%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);" />
-              </div>
-            </div>
-          `;
+          paymentDetails.innerHTML = '<p>Enter card details to complete payment:</p><div style="background:var(--bg-card);padding:24px;border-radius:var(--radius-md);margin:16px 0;"><div style="margin-bottom:12px;"><span>Card Number</span><input type="text" placeholder="1234 5678 9012 3456" style="width:100%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);" /></div><div style="margin-bottom:12px;"><span>Expiry</span><input type="text" placeholder="MM/YY" style="width:48%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);" /><span style="margin-left:8px;width:48%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);">CVV</span></div><div style="margin-bottom:12px;"><span>Name on Card</span><input type="text" placeholder="Same as full name" style="width:100%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);" /></div></div>';
         } else if (this.value === 'netbanking') {
-          paymentDetails.innerHTML = `
-            <p>Select your bank to complete net banking payment:</p>
-            <select style="width:100%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);">
-              <option>State Bank of India</option>
-              <option>HDFC Bank</option>
-              <option>ICICI Bank</option>
-              <option>Axis Bank</option>
-              <option>Others</option>
-            </select>
-          `;
+          paymentDetails.innerHTML = '<p>Select your bank to complete net banking payment:</p><select style="width:100%;padding:8px;border:1px solid var(--border-glass);border-radius:var(--radius-sm);background:var(--bg-card);color:var(--white);"><option>State Bank of India</option><option>HDFC Bank</option><option>ICICI Bank</option><option>Axis Bank</option><option>Others</option></select>';
         }
       });
     });
   }
-  
-  // Handle form submission
+
   document.getElementById('checkout-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    
     const name = document.getElementById('checkout-name').value.trim();
     const email = document.getElementById('checkout-email').value.trim();
     const country = document.getElementById('checkout-country').value;
@@ -273,88 +170,85 @@ document.addEventListener('DOMContentLoaded', function () {
     const state = document.getElementById('checkout-state').value.trim();
     const zip = document.getElementById('checkout-zip').value.trim();
     const paymentMethod = document.querySelector('input[name="payment"]:checked')?.value;
-    
+
     if (!name || !email || !paymentMethod) {
       showToast('Please fill in all required fields');
       return;
     }
-    
-    // Get cart from localStorage (cart stored on frontend)
+
     const cart = JSON.parse(localStorage.getItem('mt_cart_items') || '[]');
-      
-      // Create order via backend API (MongoDB + FamGateway)
+
     const orderId = 'MT-' + Date.now().toString(36).toUpperCase().substring(0, 8);
-    
-    const API_BASE = window.MT_API_BASE || 'https://mymm-apis.onrender.com';
-    const orderRes = await fetch(API_BASE + '/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        orderId,
-        userId: user.uid,
-        userName: name,
-        userEmail: email,
-        country,
-        address,
-        city,
-        state,
-        zip,
-        paymentMethod,
-        totalAmount: parseFloat(document.getElementById('checkout-form').dataset.total) || 0,
-        items: cart.map(item => ({
-          productId: item.productId || 'unknown',
-          productName: item.productName || 'Product',
-          price: item.price || 0,
-          quantity: item.quantity || 1
-        })),
-        deliveryMethod: 'digital'
-      })
-    });
-    const orderData = await orderRes.json();
-    if (!orderData.success) throw new Error(orderData.error || 'Order creation failed');
-    
-    // Initiate FamGateway payment
-    const payRes = await fetch(API_BASE + '/api/payment/initiate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        orderId,
-        amount: parseFloat(document.getElementById('checkout-form').dataset.total) || 0,
-        currency: 'INR',
-        customerEmail: email,
-        customerName: name,
-        returnUrl: window.location.origin + '/ordersuccess.html?orderId=' + orderId
-      })
-    });
-    const payData = await payRes.json();
-    
-    // Clear user's cart (localStorage + backend)
-    localStorage.removeItem('mt_cart');
-    
-    if (payData.success && payData.paymentUrl) {
-      window.location.href = payData.paymentUrl;
-    } else {
-      // Fallback: go to order success page
-      window.location.href = 'ordersuccess.html?orderId=' + orderId;
-    }
+
+    try {
+      const orderRes = await fetch(API_BASE + '/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId,
+          userId: currentUser ? currentUser.uid : 'guest',
+          userName: name,
+          userEmail: email,
+          country,
+          address,
+          city,
+          state,
+          zip,
+          paymentMethod,
+          totalAmount: parseFloat(document.getElementById('checkout-form').dataset.total) || 0,
+          items: cart.map(item => ({
+            productId: item.productId || 'unknown',
+            productName: item.productName || 'Product',
+            price: item.price || 0,
+            quantity: item.quantity || 1
+          })),
+          deliveryMethod: 'digital'
+        })
+      });
+      const orderData = await orderRes.json();
+      if (!orderData.success) throw new Error(orderData.error || 'Order creation failed');
+
+      const payRes = await fetch(API_BASE + '/api/payment/initiate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId,
+          amount: parseFloat(document.getElementById('checkout-form').dataset.total) || 0,
+          currency: 'INR',
+          customerEmail: email,
+          customerName: name,
+          returnUrl: window.location.origin + '/ordersuccess.html?orderId=' + orderId
+        })
+      });
+      const payData = await payRes.json();
+
+      localStorage.removeItem('mt_cart');
+      localStorage.removeItem('mt_cart_items');
+
+      if (payData.success && payData.paymentUrl) {
+        window.location.href = payData.paymentUrl;
+      } else {
+        window.location.href = 'ordersuccess.html?orderId=' + orderId;
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Checkout failed: ' + err.message);
     }
   });
-});
 
-// Toast helper
-let toastTimer = null;
-window.showToast = function (msg) {
-  let toast = document.querySelector('.toast');
-  if (!toast) {
-    toast = document.createElement('div');
-    toast.className = 'toast toast--gold';
-    document.body.appendChild(toast);
-  }
-  toast.textContent = msg;
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
-};
+  let toastTimer = null;
+  window.showToast = function (msg) {
+    let toast = document.querySelector('.toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.className = 'toast toast--gold';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+  };
 </script>
 
 <footer class="site-footer">
@@ -377,8 +271,10 @@ window.showToast = function (msg) {
         <a href="contact.html">Contact Us</a>
       </div>
       <div class="footer-col">
-        <h4>Company</h4>
-        <a href="about.html">About Us</a>
+        <h4>Legal</h4>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="refund.html">Refund Policy</a>
+        <a href="terms.html">Terms &amp; Conditions</a>
       </div>
     </div>
     <div class="footer-bottom">
@@ -389,3 +285,4 @@ window.showToast = function (msg) {
 </footer>
 </body>
 </html>
+(no newline at end of file)
