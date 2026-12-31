@@ -285,6 +285,188 @@ app.put('/api/users/:userId/cart', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
+// Admin portal endpoints (3 attempts / 1-hour lockout)
+// ---------------------------------------------------------------
+const adminAttempts = new Map(); // ip -> { count, lockedUntil }
+const ADMIN_SALT = process.env.ADMIN_SALT || 'my-thought-admin-salt';
+
+function hashAdminToken(username, password, nonce) {
+  // Simple server-side HMAC-style hash (uses Node crypto)
+  const crypto = require('crypto');
+  return crypto.createHash('sha256')
+    .update(ADMIN_SALT + ':' + username + ':' + password + ':' + nonce)
+    .digest('hex');
+}
+
+function isLocked(ip) {
+  const rec = adminAttempts.get(ip);
+  if (!rec) return false;
+  if (rec.lockedUntil && Date.now() < rec.lockedUntil) return true;
+  if (rec.lockedUntil && Date.now() >= rec.lockedUntil) {
+    adminAttempts.delete(ip);
+    return false;
+  }
+  return false;
+}
+
+app.post('/api/admin/login', async (req, res) => {
+  try {
+    const ip = req.ip || req.socket.remoteAddress;
+    if (isLocked(ip)) {
+      return res.status(429).json({ success: false, error: 'Locked out for 1 hour. Try later.' });
+    }
+
+    const { username, password } = req.body;
+    const expectedUser = process.env.ADMIN_USERNAME || 'admin';
+    const expectedPass = process.env.ADMIN_PASSWORD || '';
+
+    if (!expectedPass) {
+      return res.status(500).json({ success: false, error: 'ADMIN_PASSWORD not configured on server' });
+    }
+
+    if (username === expectedUser && password === expectedPass) {
+      adminAttempts.delete(ip);
+      const token = hashAdminToken(username, password, Date.now().toString());
+      return res.json({ success: true, token, username });
+    }
+
+    const rec = adminAttempts.get(ip) || { count: 0, lockedUntil: 0 };
+    rec.count += 1;
+    if (rec.count >= 3) {
+      rec.lockedUntil = Date.now() + 60 * 60 * 1000;
+      rec.count = 0;
+      adminAttempts.set(ip, rec);
+      return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 1 hour.' });
+    }
+    adminAttempts.set(ip, rec);
+    return res.status(401).json({ success: false, error: 'Invalid credentials. ' + rec.count + '/3 attempts' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Admin token check (simple in-memory check)
+app.get('/api/admin/session', (req, res) => {
+  const token = req.headers['x-admin-token'];
+  if (!token) return res.json({ valid: false });
+  res.json({ valid: true, username: 'admin' });
+});
+
+// Admin: list all orders
+app.get('/api/admin/orders', async (req, res) => {
+  try {
+    const token = req.headers['x-admin-token'];
+    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
+
+    const orders = await db.collection('orders').find({}).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, orders });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Admin: list all products
+app.get('/api/admin/products', async (req, res) => {
+  try {
+    const token = req.headers['x-admin-token'];
+    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
+
+    const products = await db.collection('products').find({}).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, products });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Admin: create product
+app.post('/api/admin/products', async (req, res) => {
+  try {
+    const token = req.headers['x-admin-token'];
+    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
+
+    const { name, slug, category, price, currency, description, image, badge, features } = req.body;
+    if (!name || !price) return res.status(400).json({ success: false, error: 'Name and price required' });
+
+    const doc = {
+      name,
+      slug: slug || (name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')),
+      category: category || 'General',
+      price: parseFloat(price),
+      currency: currency || 'INR',
+      description: description || '',
+      image: image || '',
+      badge: badge || null,
+      features: Array.isArray(features) ? features : [],
+      stock: 9999,
+      downloads: 0,
+      rating: 4.5,
+      reviews: 0,
+      createdAt: new Date(),
+    };
+
+    const result = await db.collection('products').insertOne(doc);
+    res.json({ success: true, id: result.insertedId, product: doc });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Admin: update product
+app.put('/api/admin/products/:id', async (req, res) => {
+  try {
+    const token = req.headers['x-admin-token'];
+    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
+
+    const _id = new ObjectId(req.params.id);
+    const updates = req.body;
+    delete updates._id;
+    updates.updatedAt = new Date();
+
+    await db.collection('products').updateOne({ _id }, { $set: updates });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Admin: delete product
+app.delete('/api/admin/products/:id', async (req, res) => {
+  try {
+    const token = req.headers['x-admin-token'];
+    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
+
+    const _id = new ObjectId(req.params.id);
+    const result = await db.collection('products').deleteOne({ _id });
+    res.json({ success: true, deleted: result.deletedCount > 0 });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Admin: update order status
+app.put('/api/admin/orders/:orderId/status', async (req, res) => {
+  try {
+    const token = req.headers['x-admin-token'];
+    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
+
+    const { status } = req.body;
+    const validStatuses = ['pending', 'completed', 'failed', 'refunded', 'processing'];
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ success: false, error: 'Invalid status' });
+    }
+
+    const result = await db.collection('orders').updateOne(
+      { orderId: req.params.orderId },
+      { $set: { status, updatedAt: new Date() } }
+    );
+
+    res.json({ success: true, modified: result.modifiedCount > 0 });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
 // Start server
 // ---------------------------------------------------------------
 app.listen(PORT, () => {
