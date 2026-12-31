@@ -225,7 +225,7 @@ export default function LoadingOverlay({
   loaderType = 'dots',
   size = 80,
   onComplete,
-}) => {
+}) {
   const [isLoading, setIsLoading] = useState(show);
   const [progress, setProgress] = useState(0);
 
