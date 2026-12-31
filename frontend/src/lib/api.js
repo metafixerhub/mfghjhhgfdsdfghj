@@ -92,6 +92,31 @@ export const API = {
   updateOrderStatus(token, orderId, status) {
     return this.request('/api/admin/orders/' + encodeURIComponent(orderId) + '/status', { method: 'PUT', headers: { 'x-admin-token': token }, body: JSON.stringify({ status }) });
   },
+  // Admin: manual order creation
+  createAdminOrder(token, body) {
+    return this.request('/api/admin/orders', { method: 'POST', headers: { 'x-admin-token': token }, body: JSON.stringify(body) });
+  },
+  // Admin: QA / Testing
+  adminQA(token) {
+    return this.request('/api/admin/qa', { headers: { 'x-admin-token': token } });
+  },
+  createQA(token, body) {
+    return this.request('/api/admin/qa', { method: 'POST', headers: { 'x-admin-token': token }, body: JSON.stringify(body) });
+  },
+  updateQA(token, id, body) {
+    return this.request('/api/admin/qa/' + encodeURIComponent(id), { method: 'PUT', headers: { 'x-admin-token': token }, body: JSON.stringify(body) });
+  },
+  // Admin: DB Monitor
+  adminDbMonitor(token) {
+    return this.request('/api/admin/db-monitor', { headers: { 'x-admin-token': token } });
+  },
+  // Admin: Settings
+  adminSettings(token) {
+    return this.request('/api/admin/settings', { headers: { 'x-admin-token': token } });
+  },
+  updateSettings(token, body) {
+    return this.request('/api/admin/settings', { method: 'PUT', headers: { 'x-admin-token': token }, body: JSON.stringify(body) });
+  },
 };
 
 export function showToast(msg, kind = 'success') {

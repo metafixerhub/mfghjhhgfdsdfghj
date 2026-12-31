@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import LoadingOverlay from '../components/LoadingOverlay';
 
 const API_BASE = window.MT_API_BASE || 'https://mymm-apis.onrender.com';
 
@@ -16,7 +17,7 @@ const FALLBACK_PRODUCTS = [
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { user } = useAuth();
+  const heroRef = useRef(null);
 
   useEffect(() => {
     fetch(API_BASE + '/api/products')
@@ -32,91 +33,109 @@ export default function Home() {
       .finally(() => setLoading(false));
   }, []);
 
+  const handleMouseMove = (e) => {
+    const cards = document.querySelectorAll('.floating-card');
+    const { clientX, clientY } = e;
+    cards.forEach((card, index) => {
+      const rect = card.getBoundingClientRect();
+      const x = (clientX - rect.left - rect.width / 2) / 20;
+      const y = (clientY - rect.top - rect.height / 2) / 20;
+      card.style.transform = `translate(${x}px, ${y}px) rotateY(${x / 2}deg) rotateX(${-y / 2}deg)`;
+    });
+  };
+
+  // Simulate price counter values for demo
+  const priceCounts = [
+    { id: 'p1', current: 999, end: 999 },
+    { id: 'p2', current: 499, end: 499 },
+    { id: 'p3', current: 1499, end: 1499 },
+    { id: 'p4', current: 799, end: 799 },
+    { id: 'p5', current: 299, end: 299 },
+    { id: 'p6', current: 0, end: 0 },
+  ];
+
   return (
     <>
-      <section className="hero">
-        <div className="container">
-          <div className="hero-grid">
-            <div className="hero-content">
-              <span className="hero-badge">New Drop • AI Prompt Library v2</span>
-              <h1>Think. Create.<br /><span className="gold">Grow.</span></h1>
-              <p>Digital products, creative resources, templates, eBooks and AI tools built for makers, students and founders.</p>
-              <div className="hero-actions">
-                <Link to="/explore" className="btn btn--gold btn--lg">Explore Products</Link>
-                <Link to="/explore?cat=free" className="btn btn--glass btn--lg">Free Resources</Link>
+      {/* Loading Overlay shown during initial fetch */}
+      <LoadingOverlay show={loading} loaderType="counter" onComplete={() => setLoading(false)} />
+
+      <div onMouseMove={handleMouseMove}>
+        <section className="hero">
+          <div className="container">
+            <div className="hero-grid">
+              <div className="hero-content">
+                <span className="hero-badge">New Drop • AI Prompt Library v2</span>
+                <h1>Think. Create.<br /><span className="accent">Grow.</span></h1>
+                <p>Digital products, creative resources, templates, eBooks and AI tools built for makers, students and founders.</p>
+                <div className="hero-actions">
+                  <Link to="/explore" className="btn btn--gold btn--lg">Explore Products</Link>
+                  <Link to="/explore?cat=free" className="btn btn--outline btn--lg">Free Resources</Link>
+                </div>
               </div>
-              <div className="hero-stats">
-                <div className="hero-stat"><div className="num">41+</div><div className="label">Pages &amp; Templates</div></div>
-                <div className="hero-stat"><div className="num">500+</div><div className="label">AI Prompts</div></div>
-                <div className="hero-stat"><div className="num">12</div><div className="label">Categories</div></div>
+              <div className="hero-visual">
+                <div className="floating-card floating-card--1">
+                  <div style={{ fontSize: '2rem' }}>📱</div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Mobile Ready</div>
+                </div>
+                <div className="floating-card floating-card--2">
+                  <div style={{ fontSize: '2rem' }}>💳</div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Secure Payments</div>
+                </div>
+                <div className="floating-card floating-card--3">
+                  <div style={{ fontSize: '2rem' }}>🚀</div>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Instant Delivery</div>
+                </div>
               </div>
             </div>
-            <div className="hero-visual">
-              <div className="floating-card floating-card--1">
-                <div style={{ fontSize: '2rem' }}>📱</div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Mobile Ready</div>
-              </div>
-              <div className="floating-card floating-card--2">
-                <div style={{ fontSize: '2rem' }}>💳</div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Secure Payments</div>
-              </div>
-              <div className="floating-card floating-card--3">
-                <div style={{ fontSize: '2rem' }}>🚀</div>
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Instant Delivery</div>
-              </div>
+          </div>
+        </section>
+
+        <section className="section compact">
+          <div className="container">
+            <div className="section-header center">
+              <h2 className="section-title">Shop by <span className="gold">Category</span></h2>
+              <p className="section-subtitle">Find exactly what you need — from AI tools to design templates.</p>
+            </div>
+            <div className="categories-grid">
+              <Link to="/explore?cat=ai" className="cat-card"><div className="cat-icon">🤖</div><h3>AI Tools</h3></Link>
+              <Link to="/explore?cat=design" className="cat-card"><div className="cat-icon">🎨</div><h3>Design</h3></Link>
+              <Link to="/explore?cat=templates" className="cat-card"><div className="cat-icon">📄</div><h3>Templates</h3></Link>
+              <Link to="/explore?cat=ebooks" className="cat-card"><div className="cat-icon">📖</div><h3>eBooks</h3></Link>
+              <Link to="/explore?cat=business" className="cat-card"><div className="cat-icon">💼</div><h3>Business</h3></Link>
+              <Link to="/explore?cat=free" className="cat-card"><div className="cat-icon">🆓</div><h3>Free Resources</h3></Link>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="section compact">
-        <div className="container">
-          <div className="section-header center">
-            <h2 className="section-title">Shop by <span className="gold">Category</span></h2>
-            <p className="section-subtitle">Find exactly what you need — from AI tools to design templates.</p>
-          </div>
-          <div className="categories-grid">
-            <Link to="/explore?cat=ai" className="cat-card"><div className="cat-icon">🤖</div><h3>AI Tools</h3></Link>
-            <Link to="/explore?cat=design" className="cat-card"><div className="cat-icon">🎨</div><h3>Design</h3></Link>
-            <Link to="/explore?cat=templates" className="cat-card"><div className="cat-icon">📄</div><h3>Templates</h3></Link>
-            <Link to="/explore?cat=ebooks" className="cat-card"><div className="cat-icon">📖</div><h3>eBooks</h3></Link>
-            <Link to="/explore?cat=business" className="cat-card"><div className="cat-icon">💼</div><h3>Business</h3></Link>
-            <Link to="/explore?cat=free" className="cat-card"><div className="cat-icon">🆓</div><h3>Free Resources</h3></Link>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="container">
-          <div className="section-header center">
-            <h2 className="section-title">Featured <span className="gold">Products</span></h2>
-            <p className="section-subtitle">Handpicked digital products to help you learn, create and grow.</p>
-          </div>
-          {loading ? (
-            <p style={{ textAlign: 'center', color: 'var(--grey-soft)' }}>Loading products...</p>
-          ) : (
-            <div className="products-grid">
-              {products.map((p) => (
-                <Link key={p._id} to={`/product?id=${p._id}`} className="product-card" style={{ textDecoration: 'none' }}>
-                  <div className="product-thumb">
-                    {p.image ? <img src={p.image} alt={p.name} /> : '📦'}
-                    {p.badge ? <span className="product-badge">{p.badge}</span> : ''}
-                  </div>
-                  <div className="product-body">
-                    <div className="product-cat">{p.category || 'Product'}</div>
-                    <div className="product-title">{p.name}</div>
-                    <p className="product-desc">{p.description || ''}</p>
-                    <div className="product-footer">
-                      <div className="price">₹{p.price}</div>
-                      <span className="btn btn--gold btn--sm">View</span>
+        <section className="section">
+          <div className="container">
+            <div className="section-header center">
+              <h2 className="section-title">Featured <span className="gold">Products</span></h2>
+              <p className="section-subtitle">Handpicked digital products to help you learn, create and grow.</p>
+            </div>
+            {loading ? (
+              <p style={{ textAlign: 'center', color: 'var(--text-dim)' }}>Loading products...</p>
+            ) : (
+              <div className="products-grid">
+                {products.map((p) => (
+                  <Link key={p._id} to={`/product?id=${p._id}`} className="product-card" style={{ textDecoration: 'none' }}>
+                    <div className="product-thumb">{p.image ? <img src={p.image} alt={p.name} /> : '📦'}{p.badge ? <span className="product-badge">{p.badge}</span> : ''}</div>
+                    <div className="product-body">
+                      <div className="product-cat">{p.category}</div>
+                      <div className="product-title">{p.name}</div>
+                      <p className="product-desc">{(p.description || '').slice(0, 120)}...</p>
+                      <div className="product-footer">
+                        <div className="price">₹{p.totalPayable || p.price}</div>
+                        <button className="btn btn--gold btn--sm">Add to Cart</button>
+                      </div>
                     </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
     </>
   );
 }

@@ -7,7 +7,7 @@ export default function Footer() {
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
-            <h3>MY<span className="gold">Thought</span>™</h3>
+            <h3><span>MY</span><span className="accent">Thought</span>™</h3>
             <p>Digital products, creative resources, templates and AI-powered tools. Built to help you learn, create and grow.</p>
             <div className="tagline">Digital Products • Smarter Choice</div>
           </div>

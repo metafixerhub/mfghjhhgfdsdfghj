@@ -7,12 +7,21 @@ import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
 import Explore from './pages/Explore.jsx';
 import Product from './pages/Product.jsx';
+import ProductDetail from './pages/ProductDetail.jsx';
 import Cart from './pages/Cart.jsx';
 import Checkout from './pages/Checkout.jsx';
 import OrderSuccess from './pages/OrderSuccess.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import AdminLogin from './pages/AdminLogin.jsx';
 import Admin from './pages/Admin.jsx';
+import CreateProduct from './pages/CreateProduct.jsx';
+import QATesting from './pages/QATesting.jsx';
+import DatabaseMonitor from './pages/DatabaseMonitor.jsx';
+import WebsiteManagement from './pages/WebsiteManagement.jsx';
+import Customers from './pages/Customers.jsx';
+import Categories from './pages/Categories.jsx';
+import Search from './pages/Search.jsx';
+import AdminOrders from './pages/AdminOrders.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 
@@ -40,6 +49,8 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/explore" element={<Explore />} />
             <Route path="/product" element={<Product />} />
+            <Route path="/productdetail" element={<ProductDetail />} />
+            <Route path="/search" element={<Search />} />
             <Route path="/cart" element={<Cart />} />
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/ordersuccess" element={<OrderSuccess />} />
@@ -48,6 +59,13 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/admin/create-product" element={<CreateProduct />} />
+            <Route path="/admin/qa" element={<QATesting />} />
+            <Route path="/admin/db-monitor" element={<DatabaseMonitor />} />
+            <Route path="/admin/website" element={<WebsiteManagement />} />
+            <Route path="/admin/customers" element={<Customers />} />
+            <Route path="/admin/categories" element={<Categories />} />
+            <Route path="/admin/orders" element={<AdminOrders />} />
             <Route path="/auth/google/callback" element={<GoogleCallback />} />
           </Routes>
         </main>

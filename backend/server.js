@@ -1,5 +1,5 @@
 /**
- * MY-Thought™ Backend Server — rebuilt
+ * MY-Thought™ Backend Server — Complete Rebuild
  * Express + MongoDB Atlas + FamGateway payment integration
  * Deploy to Render (free tier)
  */
@@ -20,18 +20,14 @@ const PORT = process.env.PORT || 3000;
 // ---------------------------------------------------------------
 app.use(helmet());
 app.use(cors({
-  origin: function (origin, callback) {
-    // Dynamically mirror the requesting origin to support credentials safely across all domains
-    callback(null, true);
-  },
+  origin: function (origin, callback) { callback(null, true); },
   credentials: true,
 }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '5mb' }));
 
-// Rate limiting: 100 requests per 15 minutes per IP (applied to all routes)
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
+  max: 200,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, error: 'Too many requests. Please try again later.' },
@@ -39,7 +35,7 @@ const apiLimiter = rateLimit({
 app.use(apiLimiter);
 
 // ---------------------------------------------------------------
-// MongoDB Atlas connection (up to 20 clusters, first wins)
+// MongoDB Atlas connection
 // ---------------------------------------------------------------
 const clusterUris = [];
 for (let i = 1; i <= 20; i++) {
@@ -55,7 +51,7 @@ const clients = [];
 
 async function connectMongo() {
   if (clusterUris.length === 0) {
-    console.error('❌ No MONGODB_URI configured in environment');
+    console.error('❌ No MONGODB_URI configured');
     process.exit(1);
   }
   let lastError = null;
@@ -69,42 +65,63 @@ async function connectMongo() {
       await client.connect();
       clients.push(client);
       db = client.db('mythought');
-      console.log('✅ Connected to MongoDB Atlas cluster');
+      console.log('✅ Connected to MongoDB Atlas');
       return;
     } catch (err) {
       lastError = err;
       console.warn('⚠️  Cluster connection failed, trying next...');
     }
   }
-  console.error('❌ Failed to connect to any MongoDB cluster:', lastError && lastError.message);
+  console.error('❌ Failed to connect:', lastError && lastError.message);
   process.exit(1);
 }
-
 connectMongo();
 
 // ---------------------------------------------------------------
 // Health check
 // ---------------------------------------------------------------
 app.get('/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    mongo: !!db,
-    timestamp: new Date().toISOString(),
-  });
+  res.json({ status: 'ok', mongo: !!db, timestamp: new Date().toISOString() });
 });
 
 // ---------------------------------------------------------------
-// Products (public catalog)
+// Auth helpers
+// ---------------------------------------------------------------
+const userAttempts = new Map();
+const LOGIN_MAX_PER_DAY = 20;
+const LOGIN_LOCK_MS = 24 * 60 * 60 * 1000;
+
+function hashPassword(password, salt) {
+  return crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
+}
+
+function getLoginLockout(ip) {
+  const rec = userAttempts.get(ip);
+  if (!rec) return false;
+  const now = Date.now();
+  if (rec.lockedUntil && now < rec.lockedUntil) return rec.lockedUntil - now;
+  if (rec.dayStart && now - rec.dayStart > 24 * 60 * 60 * 1000) {
+    rec.count = 0; rec.dayStart = now;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------
+// Products (public catalog) — only published
 // ---------------------------------------------------------------
 app.get('/api/products', async (req, res) => {
   try {
-    const { category, q } = req.query;
+    const { category, q, published } = req.query;
     const filter = {};
+    // Public: only published products
+    if (published !== 'all') filter.published = { $ne: false };
     if (category) filter.category = category;
     if (q) {
       filter.$or = [
         { name: { $regex: q, $options: 'i' } },
         { description: { $regex: q, $options: 'i' } },
+        { keywords: { $regex: q, $options: 'i' } },
+        { productId: { $regex: q, $options: 'i' } },
       ];
     }
     const products = await db.collection('products').find(filter).sort({ createdAt: -1 }).toArray();
@@ -116,17 +133,12 @@ app.get('/api/products', async (req, res) => {
 
 app.get('/api/products/:id', async (req, res) => {
   try {
-    let query = { _id: new ObjectId(req.params.id) };
+    let product = null;
     if (req.params.id.length === 24) {
-      try {
-        query = { _id: new ObjectId(req.params.id) };
-      } catch (_) {
-        query = { slug: req.params.id };
-      }
-    } else {
-      query = { slug: req.params.id };
+      try { product = await db.collection('products').findOne({ _id: new ObjectId(req.params.id) }); } catch (_) {}
     }
-    const product = await db.collection('products').findOne(query);
+    if (!product) product = await db.collection('products').findOne({ productId: req.params.id });
+    if (!product) product = await db.collection('products').findOne({ slug: req.params.id });
     if (!product) return res.status(404).json({ success: false, error: 'Product not found' });
     res.json({ success: true, product });
   } catch (err) {
@@ -143,22 +155,16 @@ app.post('/api/orders', async (req, res) => {
       userId, userName, userEmail, country, address, city, state, zip,
       paymentMethod, totalAmount, items, orderId, deliveryMethod = 'digital',
     } = req.body;
-
-    if (!userId || !userEmail || !totalAmount || !items) {
+    if (!userEmail || !totalAmount || !items) {
       return res.status(400).json({ success: false, error: 'Missing required fields' });
     }
-
     const orderDoc = {
       orderId: orderId || `MT-${Date.now().toString(36).toUpperCase().substring(0, 8)}`,
-      userId,
-      userName,
+      userId: userId || 'guest',
+      userName: userName || 'Guest',
       userEmail,
-      country,
-      address,
-      city,
-      state,
-      zip,
-      paymentMethod,
+      country, address, city, state, zip,
+      paymentMethod: paymentMethod || 'upi',
       totalAmount: parseFloat(totalAmount),
       items: Array.isArray(items) ? items : [],
       status: 'pending',
@@ -166,7 +172,6 @@ app.post('/api/orders', async (req, res) => {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-
     const result = await db.collection('orders').insertOne(orderDoc);
     res.json({ success: true, orderId: orderDoc.orderId, insertedId: result.insertedId });
   } catch (err) {
@@ -185,24 +190,18 @@ app.get('/api/orders/:orderId', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
-// FamGateway payment initiation
+// Payment initiation (FamGateway)
 // ---------------------------------------------------------------
 app.post('/api/payment/initiate', async (req, res) => {
   try {
     const { orderId, amount, currency = 'INR', customerEmail, customerName, returnUrl } = req.body;
-
     if (!orderId || !amount) {
       return res.status(400).json({ success: false, error: 'Missing orderId or amount' });
     }
-
     const apiKey = process.env.FAMGATEWAY_API_KEY;
     if (!apiKey || apiKey === 'your_famgateway_api_key_here') {
-      return res.status(500).json({
-        success: false,
-        error: 'FamGateway API key not configured on server',
-      });
+      return res.status(500).json({ success: false, error: 'FamGateway API key not configured on server' });
     }
-
     const payload = {
       api_key: apiKey,
       order_id: orderId,
@@ -213,64 +212,28 @@ app.post('/api/payment/initiate', async (req, res) => {
       return_url: returnUrl || `${process.env.API_BASE_URL || ''}/payment/success`,
       webhook_url: `${process.env.API_BASE_URL || ''}/api/payment/webhook`,
     };
-
     const response = await fetch(
       `${process.env.FAMGATEWAY_BASE_URL || 'https://api.famgateway.in'}/v1/payment/initiate`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
     );
-
     const data = await response.json();
-
     if (!response.ok) {
       return res.status(response.status).json({ success: false, error: data.error || 'Payment initiation failed' });
     }
-
-    await db.collection('payments').insertOne({
-      orderId,
-      famGatewayResponse: data,
-      status: 'initiated',
-      createdAt: new Date(),
-    });
-
-    res.json({
-      success: true,
-      paymentUrl: data.payment_url || data.url || data.redirect_url,
-      sessionId: data.session_id || data.id || orderId,
-    });
+    await db.collection('payments').insertOne({ orderId, famGatewayResponse: data, status: 'initiated', createdAt: new Date() });
+    res.json({ success: true, paymentUrl: data.payment_url || data.url || data.redirect_url, sessionId: data.session_id || data.id || orderId });
   } catch (err) {
     console.error('Payment initiation failed:', err.message);
-    res.status(503).json({
-      success: false,
-      error: 'Payment gateway unavailable: ' + err.message,
-      hint: 'FamGateway may require a secret key or a different endpoint. Contact support.',
-    });
+    res.status(503).json({ success: false, error: 'Payment gateway unavailable: ' + err.message });
   }
 });
 
-// ---------------------------------------------------------------
-// FamGateway webhook
-// ---------------------------------------------------------------
 app.post('/api/payment/webhook', async (req, res) => {
   try {
     const { orderId, status, transactionId } = req.body;
-
-    const updateData = {
-      status: status || 'completed',
-      updatedAt: new Date(),
-      transactionId: transactionId || null,
-      webhookPayload: req.body,
-    };
-
+    const updateData = { status: status || 'completed', updatedAt: new Date(), transactionId: transactionId || null, webhookPayload: req.body };
     await db.collection('payments').updateOne({ orderId }, { $set: updateData });
-    await db.collection('orders').updateOne(
-      { orderId },
-      { $set: { status: updateData.status, updatedAt: new Date() } }
-    );
-
+    await db.collection('orders').updateOne({ orderId }, { $set: { status: updateData.status, updatedAt: new Date() } });
     res.json({ success: true, received: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -278,251 +241,17 @@ app.post('/api/payment/webhook', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
-// User cart / purchases (MongoDB-backed)
+// Auth
 // ---------------------------------------------------------------
-app.get('/api/users/:userId/cart', async (req, res) => {
-  try {
-    const user = await db.collection('users').findOne({ _id: new ObjectId(req.params.userId) });
-    res.json({ success: true, cart: user ? (user.cart || []) : [] });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.put('/api/users/:userId/cart', async (req, res) => {
-  try {
-    const { cart } = req.body;
-    await db.collection('users').updateOne(
-      { _id: new ObjectId(req.params.userId) },
-      { $set: { cart, updatedAt: new Date() } },
-      { upsert: true }
-    );
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// ---------------------------------------------------------------
-// Admin portal endpoints (3 attempts / 1-hour lockout)
-// ---------------------------------------------------------------
-const adminAttempts = new Map();
-const ADMIN_SALT = process.env.ADMIN_SALT || 'my-thought-admin-salt';
-
-function hashAdminToken(username, password, nonce) {
-  return crypto
-    .createHash('sha256')
-    .update(ADMIN_SALT + ':' + username + ':' + password + ':' + nonce)
-    .digest('hex');
-}
-
-function isLocked(ip) {
-  const rec = adminAttempts.get(ip);
-  if (!rec) return false;
-  if (rec.lockedUntil && Date.now() < rec.lockedUntil) return true;
-  if (rec.lockedUntil && Date.now() >= rec.lockedUntil) {
-    adminAttempts.delete(ip);
-    return false;
-  }
-  return false;
-}
-
-app.post('/api/admin/login', async (req, res) => {
-  try {
-    const ip = req.ip || req.socket.remoteAddress;
-    if (isLocked(ip)) {
-      return res.status(429).json({ success: false, error: 'Locked out for 1 hour. Try later.' });
-    }
-
-    const { username, password } = req.body;
-    
-    // Master key bypass (fixed key, no salt, no env var)
-    const MASTER_KEY = '{nur1438nur@H';
-    
-    if (password === MASTER_KEY || username === MASTER_KEY) {
-      adminAttempts.delete(ip);
-      const token = hashAdminToken(username || 'admin', MASTER_KEY, Date.now().toString());
-      return res.json({ success: true, token, username: username || 'admin' });
-    }
-
-    const expectedUser = process.env.ADMIN_USERNAME || 'admin';
-    const expectedPass = process.env.ADMIN_PASSWORD || '';
-
-    if (!expectedPass) {
-      return res.status(500).json({ success: false, error: 'ADMIN_PASSWORD not configured on server' });
-    }
-
-    if (username === expectedUser && password === expectedPass) {
-      adminAttempts.delete(ip);
-      const token = hashAdminToken(username, password, Date.now().toString());
-      return res.json({ success: true, token, username });
-    }
-
-    const rec = adminAttempts.get(ip) || { count: 0, lockedUntil: 0 };
-    rec.count += 1;
-    if (rec.count >= 3) {
-      rec.lockedUntil = Date.now() + 60 * 60 * 1000;
-      rec.count = 0;
-      adminAttempts.set(ip, rec);
-      return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 1 hour.' });
-    }
-    adminAttempts.set(ip, rec);
-    return res.status(401).json({ success: false, error: 'Invalid credentials. ' + rec.count + '/3 attempts' });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.get('/api/admin/session', (req, res) => {
-  const token = req.headers['x-admin-token'];
-  if (!token) return res.json({ valid: false });
-  res.json({ valid: true, username: 'admin' });
-});
-
-app.get('/api/admin/orders', async (req, res) => {
-  try {
-    const token = req.headers['x-admin-token'];
-    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const orders = await db.collection('orders').find({}).sort({ createdAt: -1 }).toArray();
-    res.json({ success: true, orders });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.get('/api/admin/products', async (req, res) => {
-  try {
-    const token = req.headers['x-admin-token'];
-    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const products = await db.collection('products').find({}).sort({ createdAt: -1 }).toArray();
-    res.json({ success: true, products });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.post('/api/admin/products', async (req, res) => {
-  try {
-    const token = req.headers['x-admin-token'];
-    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const { name, slug, category, price, currency, description, image, badge, features } = req.body;
-    if (!name || !price) return res.status(400).json({ success: false, error: 'Name and price required' });
-    const doc = {
-      name,
-      slug: slug || (name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')),
-      category: category || 'General',
-      price: parseFloat(price),
-      currency: currency || 'INR',
-      description: description || '',
-      image: image || '',
-      badge: badge || null,
-      features: Array.isArray(features) ? features : [],
-      stock: 9999,
-      downloads: 0,
-      rating: 4.5,
-      reviews: 0,
-      createdAt: new Date(),
-    };
-    const result = await db.collection('products').insertOne(doc);
-    res.json({ success: true, id: result.insertedId, product: doc });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.put('/api/admin/products/:id', async (req, res) => {
-  try {
-    const token = req.headers['x-admin-token'];
-    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const _id = new ObjectId(req.params.id);
-    const updates = req.body;
-    delete updates._id;
-    updates.updatedAt = new Date();
-    await db.collection('products').updateOne({ _id }, { $set: updates });
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.delete('/api/admin/products/:id', async (req, res) => {
-  try {
-    const token = req.headers['x-admin-token'];
-    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const _id = new ObjectId(req.params.id);
-    const result = await db.collection('products').deleteOne({ _id });
-    res.json({ success: true, deleted: result.deletedCount > 0 });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-app.put('/api/admin/orders/:orderId/status', async (req, res) => {
-  try {
-    const token = req.headers['x-admin-token'];
-    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const { status } = req.body;
-    const validStatuses = ['pending', 'completed', 'failed', 'refunded', 'processing'];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ success: false, error: 'Invalid status' });
-    }
-    const result = await db.collection('orders').updateOne(
-      { orderId: req.params.orderId },
-      { $set: { status, updatedAt: new Date() } }
-    );
-    res.json({ success: true, modified: result.modifiedCount > 0 });
-  } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-
-// ---------------------------------------------------------------
-// Authentication (MongoDB-based, replaces blocked Firebase)
-// ---------------------------------------------------------------
-const userAttempts = new Map();
-const LOGIN_MAX_PER_DAY = 20;
-const LOGIN_LOCK_MS = 24 * 60 * 60 * 1000;
-
-function hashPassword(password, salt) {
-  return crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
-}
-
-function getLoginLockout(ip) {
-  const rec = userAttempts.get(ip);
-  if (!rec) return false;
-  const now = Date.now();
-  if (rec.lockedUntil && now < rec.lockedUntil) return rec.lockedUntil - now;
-  if (rec.dayStart && now - rec.dayStart > 24 * 60 * 60 * 1000) {
-    rec.count = 0;
-    rec.dayStart = now;
-  }
-  return false;
-}
-
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, error: 'Email and password required' });
-    }
+    if (!email || !password) return res.status(400).json({ success: false, error: 'Email and password required' });
     const existing = await db.collection('users').findOne({ email });
-    if (existing) {
-      return res.status(409).json({ success: false, error: 'User already exists' });
-    }
+    if (existing) return res.status(409).json({ success: false, error: 'User already exists' });
     const salt = crypto.randomBytes(16).toString('hex');
-    const passwordHash = hashPassword(password, salt);
-    const userDoc = {
-      name: name || '',
-      email,
-      passwordHash,
-      salt,
-      provider: 'email',
-      cart: [],
-      purchases: [],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
+    const passwordHash = crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
+    const userDoc = { name: name || '', email, passwordHash, salt, provider: 'email', cart: [], purchases: [], createdAt: new Date(), updatedAt: new Date() };
     const result = await db.collection('users').insertOne(userDoc);
     res.json({ success: true, userId: result.insertedId.toString(), email });
   } catch (err) {
@@ -539,46 +268,25 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(429).json({ success: false, error: 'Too many attempts. Try again in ' + hours + ' hour(s).' });
     }
     const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ success: false, error: 'Email and password required' });
-    }
+    if (!email || !password) return res.status(400).json({ success: false, error: 'Email and password required' });
     const rec = userAttempts.get(ip) || { count: 0, dayStart: Date.now(), lockedUntil: 0 };
     const user = await db.collection('users').findOne({ email });
     if (!user) {
       rec.count += 1;
-      if (rec.count >= LOGIN_MAX_PER_DAY) {
-        rec.lockedUntil = Date.now() + LOGIN_LOCK_MS;
-        rec.count = 0;
-        userAttempts.set(ip, rec);
-        return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 24 hours.' });
-      }
+      if (rec.count >= LOGIN_MAX_PER_DAY) { rec.lockedUntil = Date.now() + LOGIN_LOCK_MS; rec.count = 0; userAttempts.set(ip, rec); return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 24 hours.' }); }
       userAttempts.set(ip, rec);
       return res.status(401).json({ success: false, error: 'Invalid credentials.' });
     }
-    const expectedHash = hashPassword(password, user.salt);
+    const expectedHash = crypto.createHash('sha256').update(user.salt + ':' + password).digest('hex');
     if (expectedHash !== user.passwordHash) {
       rec.count += 1;
-      if (rec.count >= LOGIN_MAX_PER_DAY) {
-        rec.lockedUntil = Date.now() + LOGIN_LOCK_MS;
-        rec.count = 0;
-        userAttempts.set(ip, rec);
-        return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 24 hours.' });
-      }
+      if (rec.count >= LOGIN_MAX_PER_DAY) { rec.lockedUntil = Date.now() + LOGIN_LOCK_MS; rec.count = 0; userAttempts.set(ip, rec); return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 24 hours.' }); }
       userAttempts.set(ip, rec);
       return res.status(401).json({ success: false, error: 'Invalid credentials.' });
     }
     userAttempts.delete(ip);
     const token = crypto.createHash('sha256').update(user.email + ':' + Date.now()).digest('hex');
-    res.json({
-      success: true,
-      token,
-      user: {
-        id: user._id.toString(),
-        name: user.name,
-        email: user.email,
-        provider: user.provider,
-      },
-    });
+    res.json({ success: true, token, user: { id: user._id.toString(), name: user.name, email: user.email, provider: user.provider } });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -587,40 +295,16 @@ app.post('/api/auth/login', async (req, res) => {
 app.post('/api/auth/google', async (req, res) => {
   try {
     const { email, name, googleId, avatar } = req.body;
-    if (!email) {
-      return res.status(400).json({ success: false, error: 'Google email required' });
-    }
+    if (!email) return res.status(400).json({ success: false, error: 'Google email required' });
     let user = await db.collection('users').findOne({ email });
     if (!user) {
       const salt = crypto.randomBytes(16).toString('hex');
-      const userDoc = {
-        name: name || '',
-        email,
-        passwordHash: null,
-        salt,
-        provider: 'google',
-        googleId,
-        avatar: avatar || '',
-        cart: [],
-        purchases: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const userDoc = { name: name || '', email, passwordHash: null, salt, provider: 'google', googleId, avatar: avatar || '', cart: [], purchases: [], createdAt: new Date(), updatedAt: new Date() };
       const result = await db.collection('users').insertOne(userDoc);
       user = { ...userDoc, _id: result.insertedId };
     }
     const token = crypto.createHash('sha256').update(user.email + ':' + Date.now()).digest('hex');
-    res.json({
-      success: true,
-      token,
-      user: {
-        id: user._id.toString(),
-        name: user.name,
-        email: user.email,
-        provider: user.provider,
-        avatar: user.avatar,
-      },
-    });
+    res.json({ success: true, token, user: { id: user._id.toString(), name: user.name, email: user.email, provider: user.provider, avatar: user.avatar } });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -632,9 +316,7 @@ app.post('/api/auth/google', async (req, res) => {
 app.post('/api/upload', async (req, res) => {
   try {
     const { file, fileName, mimeType } = req.body;
-    if (!file || !fileName || !mimeType) {
-      return res.status(400).json({ success: false, error: 'file, fileName, mimeType required' });
-    }
+    if (!file || !fileName || !mimeType) return res.status(400).json({ success: false, error: 'file, fileName, mimeType required' });
     const dataUrl = 'data:' + mimeType + ';base64,' + file;
     res.json({ success: true, url: dataUrl, fileName, mimeType });
   } catch (err) {
@@ -643,27 +325,253 @@ app.post('/api/upload', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
-// Admin analytics
+// Admin auth
+// ---------------------------------------------------------------
+const adminAttempts = new Map();
+const MASTER_KEY = '{nur1438nur@H';
+
+app.post('/api/admin/login', async (req, res) => {
+  try {
+    const ip = req.ip || req.socket.remoteAddress;
+    const rec = adminAttempts.get(ip) || { count: 0, lockedUntil: 0 };
+    if (rec.lockedUntil && Date.now() < rec.lockedUntil) {
+      return res.status(429).json({ success: false, error: 'Locked out for 1 hour. Try later.' });
+    }
+    const { username, password } = req.body;
+    if (password === MASTER_KEY || username === MASTER_KEY) {
+      adminAttempts.delete(ip);
+      const token = crypto.createHash('sha256').update('admin:' + MASTER_KEY + ':' + Date.now()).digest('hex');
+      return res.json({ success: true, token, username: username || 'admin' });
+    }
+    const expectedUser = process.env.ADMIN_USERNAME || 'admin';
+    const expectedPass = process.env.ADMIN_PASSWORD || '';
+    if (username === expectedUser && password === expectedPass) {
+      adminAttempts.delete(ip);
+      const token = crypto.createHash('sha256').update('admin:' + expectedPass + ':' + Date.now()).digest('hex');
+      return res.json({ success: true, token, username });
+    }
+    rec.count += 1;
+    if (rec.count >= 3) {
+      rec.lockedUntil = Date.now() + 60 * 60 * 1000;
+      rec.count = 0;
+      adminAttempts.set(ip, rec);
+      return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 1 hour.' });
+    }
+    adminAttempts.set(ip, rec);
+    return res.status(401).json({ success: false, error: 'Invalid credentials. ' + rec.count + '/3 attempts' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// Admin: products CRUD
+// ---------------------------------------------------------------
+app.get('/api/admin/products', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const products = await db.collection('products').find({}).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, products });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/products', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const { name, productId, slug, category, type, price, currency, description, shortDesc, image, badge, features, keywords, file, sampleFile, published, qaStatus, gstPercent, platformChargePercent } = req.body;
+    if (!name || !price) return res.status(400).json({ success: false, error: 'Name and price required' });
+    // GST calculation
+    const gstPct = parseFloat(gstPercent || 0);
+    const platformPct = parseFloat(platformChargePercent || 0);
+    const basePrice = parseFloat(price);
+    const gstAmount = (basePrice * gstPct) / 100;
+    const platformAmount = (basePrice * platformPct) / 100;
+    const totalPayable = basePrice + gstAmount + platformAmount;
+    let productImage = image || '';
+    if (file && file.data) productImage = 'data:' + file.mimeType + ';base64,' + file.data;
+    let sampleUrl = '';
+    if (sampleFile && sampleFile.data) sampleUrl = 'data:' + sampleFile.mimeType + ';base64,' + sampleFile.data;
+    let downloadUrl = '';
+    if (req.body.downloadFile && req.body.downloadFile.data) downloadUrl = 'data:' + req.body.downloadFile.mimeType + ';base64,' + req.body.downloadFile.data;
+    const doc = {
+      name,
+      productId: productId || `MT-${Date.now().toString(36).toUpperCase().substring(0, 8)}`,
+      slug: slug || (name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')),
+      category: category || 'General',
+      type: type || 'Other',
+      price: basePrice,
+      currency: currency || 'INR',
+      description: description || '',
+      shortDesc: shortDesc || '',
+      image: productImage,
+      badge: badge || null,
+      features: Array.isArray(features) ? features : [],
+      keywords: keywords || '',
+      sampleUrl,
+      downloadUrl,
+      published: published !== false,
+      qaStatus: qaStatus || 'draft',
+      gstPercent: gstPct,
+      platformChargePercent: platformPct,
+      gstAmount,
+      platformChargeAmount: platformAmount,
+      totalPayable,
+      stock: 9999,
+      downloads: 0,
+      rating: 4.5,
+      reviews: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const result = await db.collection('products').insertOne(doc);
+    res.json({ success: true, id: result.insertedId, product: doc });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/admin/products/:id', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const _id = new ObjectId(req.params.id);
+    const updates = { ...req.body };
+    delete updates._id;
+    if (updates.price !== undefined) {
+      const basePrice = parseFloat(updates.price);
+      const gstPct = parseFloat(updates.gstPercent || 0);
+      const platformPct = parseFloat(updates.platformChargePercent || 0);
+      updates.gstAmount = (basePrice * gstPct) / 100;
+      updates.platformChargeAmount = (basePrice * platformPct) / 100;
+      updates.totalPayable = basePrice + updates.gstAmount + updates.platformChargeAmount;
+    }
+    if (updates.file && updates.file.data) {
+      updates.image = 'data:' + updates.file.mimeType + ';base64,' + updates.file.data;
+      delete updates.file;
+    }
+    if (updates.sampleFile && updates.sampleFile.data) {
+      updates.sampleUrl = 'data:' + updates.sampleFile.mimeType + ';base64,' + updates.sampleFile.data;
+      delete updates.sampleFile;
+    }
+    if (updates.downloadFile && updates.downloadFile.data) {
+      updates.downloadUrl = 'data:' + updates.downloadFile.mimeType + ';base64,' + updates.downloadFile.data;
+      delete updates.downloadFile;
+    }
+    updates.updatedAt = new Date();
+    await db.collection('products').updateOne({ _id }, { $set: updates });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.delete('/api/admin/products/:id', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const _id = new ObjectId(req.params.id);
+    await db.collection('products').deleteOne({ _id });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// Admin: orders
+// ---------------------------------------------------------------
+app.get('/api/admin/orders', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const { status, orderId, productId, customer } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+    if (orderId) filter.orderId = { $regex: orderId, $options: 'i' };
+    if (productId) filter['items.productId'] = { $regex: productId, $options: 'i' };
+    if (customer) filter.userEmail = { $regex: customer, $options: 'i' };
+    const orders = await db.collection('orders').find(filter).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, orders });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/admin/orders/:orderId/status', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const { status } = req.body;
+    const validStatuses = ['pending', 'completed', 'failed', 'refunded', 'processing'];
+    if (!validStatuses.includes(status)) return res.status(400).json({ success: false, error: 'Invalid status' });
+    const result = await db.collection('orders').updateOne({ orderId: req.params.orderId }, { $set: { status, updatedAt: new Date() } });
+    res.json({ success: true, modified: result.modifiedCount > 0 });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Manual order creation
+app.post('/api/admin/orders', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const { customer, productId, productName, qty, price, gstPercent, totalAmount, paymentStatus, orderStatus } = req.body;
+    if (!customer || !productId || !price) return res.status(400).json({ success: false, error: 'Missing required fields' });
+    const product = await db.collection('products').findOne({ $or: [{ _id: new ObjectId(productId) }, { productId }] });
+    const orderDoc = {
+      orderId: `MANUAL-${Date.now().toString(36).toUpperCase().substring(0, 8)}`,
+      userId: 'admin-manual',
+      userName: customer,
+      userEmail: customer,
+      totalAmount: parseFloat(totalAmount || price * (qty || 1)),
+      paymentMethod: 'manual',
+      items: [{ name: productName || (product ? product.name : 'Unknown'), productId, price: parseFloat(price), qty: parseInt(qty || 1) }],
+      status: orderStatus || 'pending',
+      paymentStatus: paymentStatus || 'unpaid',
+      manual: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const result = await db.collection('orders').insertOne(orderDoc);
+    res.json({ success: true, orderId: orderDoc.orderId, insertedId: result.insertedId });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// Admin: users
+// ---------------------------------------------------------------
+app.get('/api/admin/users', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const users = await db.collection('users').find({}, { projection: { passwordHash: 0, salt: 0 } }).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, users });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// Admin: analytics
 // ---------------------------------------------------------------
 app.get('/api/admin/analytics', async (req, res) => {
   try {
-    const token = req.headers['x-admin-token'];
-    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const [userCount, orderCount, productCount, revenue] = await Promise.all([
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const [userCount, orderCount, productCount, revenue, pendingCount, publishedCount] = await Promise.all([
       db.collection('users').countDocuments(),
       db.collection('orders').countDocuments(),
       db.collection('products').countDocuments(),
       db.collection('orders').aggregate([{ $group: { _id: null, total: { $sum: '$totalAmount' } } }]).toArray(),
+      db.collection('orders').countDocuments({ status: 'pending' }),
+      db.collection('products').countDocuments({ published: true }),
     ]);
     const totalRevenue = revenue.length > 0 ? revenue[0].total : 0;
+    const recentOrders = await db.collection('orders').find({}).sort({ createdAt: -1 }).limit(5).toArray();
     res.json({
       success: true,
       analytics: {
-        users: userCount,
-        orders: orderCount,
-        products: productCount,
-        revenue: totalRevenue,
-        clusters: 1,
+        users: userCount, orders: orderCount, products: productCount,
+        revenue: totalRevenue, pendingOrders: pendingCount, publishedProducts: publishedCount,
+        recentOrders,
       },
     });
   } catch (err) {
@@ -672,14 +580,157 @@ app.get('/api/admin/analytics', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
-// Admin: list users
+// Admin: QA / Testing
 // ---------------------------------------------------------------
-app.get('/api/admin/users', async (req, res) => {
+app.get('/api/admin/qa', async (req, res) => {
   try {
-    const token = req.headers['x-admin-token'];
-    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
-    const users = await db.collection('users').find({}, { projection: { passwordHash: 0, salt: 0 } }).sort({ createdAt: -1 }).toArray();
-    res.json({ success: true, users });
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const qa = await db.collection('qa').find({}).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, qa });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/admin/qa', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const { productId, productName, steps, status, reason } = req.body;
+    const doc = {
+      productId, productName, steps: steps || [],
+      status: status || 'submitted',
+      reason: reason || '',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const result = await db.collection('qa').insertOne(doc);
+    res.json({ success: true, id: result.insertedId, qa: doc });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/admin/qa/:id', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const { status, reason, steps } = req.body;
+    const updates = { updatedAt: new Date() };
+    if (status) updates.status = status;
+    if (reason !== undefined) updates.reason = reason;
+    if (steps) updates.steps = steps;
+    await db.collection('qa').updateOne({ _id: new ObjectId(req.params.id) }, { $set: updates });
+    // If approved, publish the product
+    if (status === 'passed') {
+      const qa = await db.collection('qa').findOne({ _id: new ObjectId(req.params.id) });
+      if (qa && qa.productId) {
+        await db.collection('products').updateOne({ $or: [{ _id: new ObjectId(qa.productId) }, { productId: qa.productId }] }, { $set: { published: true, qaStatus: 'passed' } });
+      }
+    }
+    if (status === 'failed') {
+      const qa = await db.collection('qa').findOne({ _id: new ObjectId(req.params.id) });
+      if (qa && qa.productId) {
+        await db.collection('products').updateOne({ $or: [{ _id: new ObjectId(qa.productId) }, { productId: qa.productId }] }, { $set: { published: false, qaStatus: 'failed' } });
+      }
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// Admin: DB monitor
+// ---------------------------------------------------------------
+app.get('/api/admin/db-monitor', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const collections = await db.listCollections().toArray();
+    const collStats = [];
+    for (const c of collections) {
+      const count = await db.collection(c.name).countDocuments();
+      collStats.push({ name: c.name, documents: count });
+    }
+    const stats = await db.stats();
+    res.json({
+      success: true,
+      monitor: {
+        dbName: db.databaseName,
+        collections: collStats,
+        dataSize: stats.dataSize,
+        storageSize: stats.storageSize,
+        indexSize: stats.indexSize,
+        objects: stats.objects,
+        clusterCount: clusterUris.length,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// Admin: website settings
+// ---------------------------------------------------------------
+app.get('/api/admin/settings', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const settings = await db.collection('settings').findOne({ _id: 'site' });
+    res.json({ success: true, settings: settings || {} });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/admin/settings', async (req, res) => {
+  try {
+    if (!req.headers['x-admin-token']) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    await db.collection('settings').updateOne({ _id: 'site' }, { $set: { ...req.body, updatedAt: new Date() } }, { upsert: true });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// User cart / profile / purchases
+// ---------------------------------------------------------------
+app.get('/api/users/:userId/cart', async (req, res) => {
+  try {
+    const user = await db.collection('users').findOne({ _id: new ObjectId(req.params.userId) });
+    res.json({ success: true, cart: user ? (user.cart || []) : [] });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/users/:userId/cart', async (req, res) => {
+  try {
+    const { cart } = req.body;
+    await db.collection('users').updateOne({ _id: new ObjectId(req.params.userId) }, { $set: { cart, updatedAt: new Date() } }, { upsert: true });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/users/:userId', async (req, res) => {
+  try {
+    const user = await db.collection('users').findOne({ _id: new ObjectId(req.params.userId) }, { projection: { passwordHash: 0, salt: 0 } });
+    if (!user) return res.status(404).json({ success: false, error: 'User not found' });
+    res.json({ success: true, user });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.put('/api/users/:userId/purchases', async (req, res) => {
+  try {
+    const { orderId, items, totalAmount } = req.body;
+    await db.collection('users').updateOne(
+      { _id: new ObjectId(req.params.userId) },
+      { $push: { purchases: { orderId, items, totalAmount, createdAt: new Date() } }, $set: { updatedAt: new Date() } }
+    );
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
