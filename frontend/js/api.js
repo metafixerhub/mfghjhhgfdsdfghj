@@ -3,9 +3,8 @@
 (function () {
   'use strict';
 
-  // If your frontend is hosted on a different domain than the backend,
-  // update this to your Render URL. On the same domain, leave as '' for same-origin.
-  window.MT_API_BASE = window.MT_API_BASE || '';
+  // Backend URL on Render
+  window.MT_API_BASE = window.MT_API_BASE || 'https://mymm-apis.onrender.com';
 
   const API = window.MT_API_BASE.replace(/\/$/, '');
 

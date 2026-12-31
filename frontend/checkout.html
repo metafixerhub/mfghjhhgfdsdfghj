@@ -285,7 +285,8 @@ document.addEventListener('DOMContentLoaded', function () {
       // Create order via backend API (MongoDB + FamGateway)
     const orderId = 'MT-' + Date.now().toString(36).toUpperCase().substring(0, 8);
     
-    const orderRes = await fetch('/api/orders', {
+    const API_BASE = window.MT_API_BASE || 'https://mymm-apis.onrender.com';
+    const orderRes = await fetch(API_BASE + '/api/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -313,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!orderData.success) throw new Error(orderData.error || 'Order creation failed');
     
     // Initiate FamGateway payment
-    const payRes = await fetch('/api/payment/initiate', {
+    const payRes = await fetch(API_BASE + '/api/payment/initiate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
