@@ -60,7 +60,7 @@ export default function Header() {
         </div>
       </div>
     </header>
-<div className={"mobile-drawer" + (menuOpen ? ' open' : '')} id="mobileDrawer">
+    <div className={`mobile-drawer ${menuOpen ? 'open' : ''}`} id="mobileDrawer">
       <div className="mobile-drawer-panel" style={{ padding: '80px 20px 24px' }}>
         <Link to="/" style={{ color: 'var(--text)', marginBottom: '12px' }}>Home</Link>
         <Link to="/explore" style={{ color: 'var(--text)', marginBottom: '12px' }}>Explore Products</Link>
