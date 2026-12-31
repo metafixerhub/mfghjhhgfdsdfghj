@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Shopping Cart — MY-Thought™</title>
+<meta name="description" content="MY-Thought Shopping Cart — Review items and checkout">
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/design-system.css" />
+</head>
+<body>
+<!-- Firebase App (required for SDK installation) -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+<!-- Firebase Analytics -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-analytics-compat.js"></script>
+<!-- Firebase Authentication -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-auth-compat.js"></script>
+<!-- Firebase Firestore -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+
+<!-- Firebase Configuration (from user provided) -->
+<script>
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "firebase/app";
+  import { getAnalytics } from "firebase/analytics";
+  
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyAVopDHwr10OUIA4MMURQi1V6CGLqLeduQ",
+    authDomain: "metafixerhub-56de2.firebaseapp.com",
+    projectId: "metafixerhub-56de2",
+    storageBucket: "metafixerhub-56de2.firebasestorage.app",
+    messagingSenderId: "218288959328",
+    appId: "1:218288959328:web:cdc960cceab90d5b02f805",
+    measurementId: "G-3TJCN3EH2Y"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+</script>
+
+<header class="site-header">
+  <div class="container">
+    <a href="index.html" class="logo"><span class="mark">M</span> MY<span class="accent">Thought</span></a>
+    <nav class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="explore.html">Explore</a>
+      <a href="categories.html">Categories</a>
+      <a href="free.html">Free Resources</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="search-bar" style="width:200px;">
+        <input type="text" placeholder="Search products..." aria-label="Search" />
+        <button aria-label="Search">⌕</button>
+      </div>
+      <div id="auth-buttons-cart">
+        <!-- NOT logged in -->
+        <div id="auth-buttons-cart-guest">
+          <div class="glass-card" style="padding:48px 20px;text-align:center;color:var(--grey-muted);">
+            <span style="font-size:3rem;">🛒</span>
+            <p style="margin-top:16px;font-size:var(--fs-base);">Your cart is empty.</p>
+            <a href="explore.html" class="btn btn--gold btn--sm">Continue Shopping</a>
+          </div>
+        </div>
+        <!-- LOGGED IN -->
+        <div id="auth-buttons-cart-logged-in" style="display:none;">
+          <div class="glass-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 0;border-bottom:1px solid var(--border-glass);">
+              <span>Items in cart</span><span id="cart-item-count">0</span>
+            </div>
+            <hr style="margin:8px 0;">
+            <div id="cart-items-list">
+              <!-- Will be populated by Firebase -->
+            </div>
+            <div style="margin-top:16px;font-size:var(--fs-sm);color:var(--grey-soft);">
+              No items in your cart.
+            </div>
+          </div>
+          <div class="cart-summary">
+            <h3 style="margin-bottom:16px;">Order Summary</h3>
+            <div class="cart-total-row"><span>Subtotal</span><span id="cart-subtotal">₹0</span></div>
+            <div class="cart-total-row"><span>Shipping</span><span>Free</span></div>
+            <div class="cart-total-row total"><span>Total</span><span id="cart-total">₹0</span></div>
+            <button class="btn btn--gold btn--full mt-24" id="checkout-btn">Proceed to Checkout</button>
+          </div>
+        </div>
+      </div>
+      <button class="icon-btn mobile-menu-btn" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-drawer" id="mobileDrawer">
+  <div class="mobile-drawer-panel">
+    <a href="index.html">Home</a>
+    <a href="explore.html">Explore Products</a>
+    <a href="categories.html">Categories</a>
+    <a href="free.html">Free Resources</a>
+    <a href="about.html">About</a>
+    <a href="contact.html">Contact</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="cart.html">Shopping Cart</a>
+    <a href="wishlist.html">Wishlist</a>
+  </div>
+</div>
+
+<script>
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+import { onAuthStateChanged } from "firebase/auth";
+import { getFirestore, doc, getDoc } from "firebase/firestore";
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// Firebase config object
+const firebaseConfig = {
+  apiKey: "AIzaSyAVopDHwr10OUIA4MMURQi1V6CGLqLeduQ",
+  authDomain: "metafixerhub-56de2.firebaseapp.com",
+  projectId: "metafixerhub-56de2",
+  storageBucket: "metafixerhub-56de2.firebasestorage.app",
+  messagingSenderId: "218288959328",
+  appId: "1:218288959328:web:cdc960cceab90d5b02f805",
+  measurementId: "G-3TJCN3EH2Y"
+};
+
+// Auth state listener
+document.addEventListener('DOMContentLoaded', function () {
+  const unsub = onAuthStateChanged(auth, async (user) => {
+    if (user) {
+      // User is logged in - fetch their cart from Firestore
+      const userDoc = await doc(db, 'users', user.uid).get();
+      if (userDoc.exists) {
+        const userData = userDoc.data();
+        const cart = userData.cart || [];
+        renderCart(cart);
+      }
+      
+      // Hide guest cart, show logged-in cart
+      document.getElementById('auth-buttons-cart-guest').style.display = 'none';
+      document.getElementById('auth-buttons-cart-logged-in').style.display = 'block';
+      
+      // Enable checkout button if cart has items
+      const checkoutBtn = document.getElementById('checkout-btn');
+      if (checkoutBtn) {
+        const itemCount = document.getElementById('cart-item-count') ? 
+          parseInt(document.getElementById('cart-item-count').textContent) : 0;
+        checkoutBtn.disabled = itemCount === 0;
+      }
+    } else {
+      // User is signed out - show guest cart
+      document.getElementById('auth-buttons-cart-guest').style.display = 'block';
+      document.getElementById('auth-buttons-cart-logged-in').style.display = 'none';
+    }
+  });
+
+  // Render cart from Firestore data
+  function renderCart(items) {
+    const listEl = document.getElementById('cart-items-list');
+    const itemCountEl = document.getElementById('cart-item-count');
+    const subtotalEl = document.getElementById('cart-subtotal');
+    const totalEl = document.getElementById('cart-total');
+    
+    if (!items || items.length === 0) {
+      listEl.innerHTML = '<p style="color:var(--grey-soft);font-size:var(--fs-sm);">Your cart is empty. Start adding products!</p>';
+      if (itemCountEl) itemCountEl.textContent = '0';
+      if (subtotalEl) subtotalEl.textContent = '₹0';
+      if (totalEl) totalEl.textContent = '₹0';
+      return;
+    }
+    
+    listEl.innerHTML = items.map((item, i) => `
+      <div style="display:flex;gap:16px;padding:16px 0;border-bottom:1px solid var(--border-glass);">
+        <div style="width:80px;height:80px;border-radius:var(--radius-md);background:var(--bg-glass);display:flex;align-items:center;justify-content:center;color:var(--grey-muted);font-size:2rem;">
+          ${item.icon || '📦'}
+        </div>
+        <div style="flex:1;">
+          <div style="font-weight:700;color:var(--white);">${item.productName || 'Product'}</div>
+          <div style="font-size:var(--fs-sm);color:var(--grey-soft);">${item.category || ''}</div>
+        </div>
+        <div style="width:100px;font-weight:800;color:var(--white);">${item.price || '₹0'}</div>
+      </div>
+    `).join('');
+    
+    // Update counts
+    const totalItems = items.reduce((sum, item) => sum + (item.quantity || 1), 0);
+    const subtotal = items.reduce((sum, item) => sum + (item.price * (item.quantity || 1) || 0), 0);
+    
+    if (itemCountEl) itemCountEl.textContent = totalItems;
+    if (subtotalEl) subtotalEl.textContent = '₹' + subtotal;
+    if (totalEl) totalEl.textContent = '₹' + subtotal;
+  }
+});
+</script>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <h3>MY<span class="gold">Thought</span>™</h3>
+        <p>Digital products, creative resources, templates and AI-powered tools. Built to help you learn, create and grow.</p>
+        <div class="tagline">Digital Products • Smarter Choice</div>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="refund.html">Refund Policy</a>
+        <a href="terms.html">Terms &amp; Conditions</a>
+      </div>
+      <div class="footer-col">
+        <h4>Support</h4>
+        <a href="help.html">Help &amp; Support</a>
+        <a href="contact.html">Contact Us</a>
+      </div>
+      <div class="footer-col">
+        <h4>Company</h4>
+        <a href="about.html">About Us</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 MY-Thought™. All rights reserved.</span>
+      <span>Think. Create. Grow.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

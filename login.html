@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sign In — MY-Thought™</title>
+<meta name="description" content="MY-Thought Sign In — Access your account and purchased products">
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/design-system.css" />
+</head>
+<body>
+<!-- Firebase App (required for SDK installation) -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+<!-- Firebase Analytics -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-analytics-compat.js"></script>
+<!-- Firebase Authentication -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-auth-compat.js"></script>
+<!-- Firebase Firestore -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+
+<!-- Firebase Configuration (from user provided) -->
+<script>
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "firebase/app";
+  import { getAnalytics } from "firebase/analytics";
+  
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyAVopDHwr10OUIA4MMURQi1V6CGLqLeduQ",
+    authDomain: "metafixerhub-56de2.firebaseapp.com",
+    projectId: "metafixerhub-56de2",
+    storageBucket: "metafixerhub-56de2.firebasestorage.app",
+    messagingSenderId: "218288959328",
+    appId: "1:218288959328:web:cdc960cceab90d5b02f805",
+    measurementId: "G-3TJCN3EH2Y"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+</script>
+
+<header class="site-header">
+  <div class="container">
+    <a href="index.html" class="logo"><span class="mark">M</span> MY<span class="accent">Thought</span></a>
+    <nav class="nav-links">
+      <a href="index.html">Home</a>
+      <a href="explore.html">Explore</a>
+      <a href="categories.html">Categories</a>
+      <a href="free.html">Free Resources</a>
+      <a href="about.html">About</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+    <div class="nav-actions">
+      <div class="search-bar" style="width:200px;">
+        <input type="text" placeholder="Search products..." aria-label="Search" />
+        <button aria-label="Search">⌕</button>
+      </div>
+      <div id="auth-buttons-login">
+        <a href="wishlist.html" class="icon-btn" aria-label="Wishlist">♡<span class="badge">0</span></a>
+        <a href="cart.html" class="icon-btn" aria-label="Cart">🛒<span class="badge cart-count">0</span></a>
+        <button class="btn btn--gold btn--sm">Sign In</button>
+      </div>
+      <div id="auth-buttons-logged-in" style="display:none;">
+        <span class="icon-btn" style="cursor:pointer;color:var(--white);" id="user-display-login" aria-label="User menu">
+          👤 <span id="user-email-login"></span>
+        </span>
+        <a href="javascript:firebase.auth().signOut()" class="icon-btn" style="margin-left:8px;">🚪</a>
+      </div>
+      <button class="icon-btn mobile-menu-btn" aria-label="Menu">☰</button>
+    </div>
+  </div>
+</header>
+
+<div class="mobile-drawer" id="mobileDrawer">
+  <div class="mobile-drawer-panel">
+    <a href="index.html">Home</a>
+    <a href="explore.html">Explore Products</a>
+    <a href="categories.html">Categories</a>
+    <a href="free.html">Free Resources</a>
+    <a href="about.html">About</a>
+    <a href="contact.html">Contact</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="cart.html">Shopping Cart</a>
+    <a href="wishlist.html">Wishlist</a>
+  </div>
+</div>
+
+<main class="section">
+  <div class="container">
+    <div class="auth-card">
+      <h2>Sign In to MY-Thought</h2>
+      <p>Access your account and purchased digital products.</p>
+      <form id="login-form" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" class="form-control" id="login-email" placeholder="you@email.com" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" class="form-control" id="login-password" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn btn--gold btn--full btn--lg">Sign In</button>
+      </form>
+      <p class="text-center mt-40" style="color:var(--grey-soft);font-size:var(--fs-sm);">
+        <a href="signup.html" style="color:var(--gold);font-weight:600;">Create an account</a>
+      </p>
+    </div>
+  </div>
+</main>
+
+<script>
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAuth, signInWithPassword, onAuthStateChanged } from "firebase/auth";
+import { getFirestore, doc, getDoc } from "firebase/firestore";
+
+// Initialize Firebase app
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// Firebase config object is available from the global scope (injected by HTML)
+ // eslint-disable-next-line no-undef
+const firebaseConfig = {
+  apiKey: "AIzaSyAVopDHwr10OUIA4MMURQi1V6CGLqLeduQ",
+  authDomain: "metafixerhub-56de2.firebaseapp.com",
+  projectId: "metafixerhub-56de2",
+  storageBucket: "metafixerhub-56de2.firebasestorage.app",
+  messagingSenderId: "218288959328",
+  appId: "1:218288959328:web:cdc960cceab90d5b02f805",
+  measurementId: "G-3TJCN3EH2Y"
+};
+
+// Sign in handler
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value.trim();
+  
+  try {
+    const userCredential = await signInWithPassword(auth, email, password);
+    const user = userCredential.user;
+    
+    // Show user is logged in, hide login form
+    document.getElementById('auth-buttons-login').style.display = 'none';
+    document.getElementById('auth-buttons-logged-in').style.display = 'block';
+    document.getElementById('user-email-login').textContent = user.email;
+    
+    // Fetch user's purchased products from Firestore
+    const userDoc = await doc(db, 'users', user.uid).get();
+    if (userDoc.exists) {
+      const userData = userDoc.data();
+      // TODO: Display user's purchased products
+      console.log('User purchased products:', userData.purchases);
+    }
+    
+    // Hide mobile drawer if open
+    const drawer = document.getElementById('mobileDrawer');
+    if (drawer.classList.contains('open')) {
+      drawer.classList.remove('open');
+    }
+    
+    showToast('Signed in successfully ✓');
+  } catch (error) {
+    console.error(error);
+    showToast('Sign in failed: ' + error.message);
+  }
+});
+
+// Auth state change listener (duplicate of inline script for robustness)
+const unsub = onAuthStateChanged(auth, (user) => {
+  if (user) {
+    document.getElementById('auth-buttons-login').style.display = 'none';
+    document.getElementById('auth-buttons-logged-in').style.display = 'block';
+    document.getElementById('user-email-login').textContent = user.email || '';
+  } else {
+    document.getElementById('auth-buttons-login').style.display = 'block';
+    document.getElementById('auth-buttons-logged-in').style.display = 'none';
+  }
+});
+
+// Toast helper
+let toastTimer = null;
+window.showToast = function (msg) {
+  let toast = document.querySelector('.toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.className = 'toast toast--gold';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+};
+</script>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <h3>MY<span class="gold">Thought</span>™</h3>
+        <p>Digital products, creative resources, templates and AI-powered tools. Built to help you learn, create and grow.</p>
+        <div class="tagline">Digital Products • Smarter Choice</div>
+        <div class="social-links">
+          <a href="#" aria-label="Instagram">IG</a>
+          <a href="#" aria-label="LinkedIn">in</a>
+          <a href="#" aria-label="Twitter">X</a>
+          <a href="#" aria-label="YouTube">YT</a>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h4>Explore</h4>
+        <a href="explore.html">All Products</a>
+        <a href="categories.html">Categories</a>
+        <a href="bundles.html">Bundles &amp; Kits</a>
+        <a href="free.html">Free Resources</a>
+      </div>
+      <div class="footer-col">
+        <h4>Support</h4>
+        <a href="contact.html">Contact Us</a>
+        <a href="faq.html">FAQ</a>
+        <a href="help.html">Help &amp; Support</a>
+        <a href="refund.html">Refund Policy</a>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms &amp; Conditions</a>
+        <a href="about.html">About Us</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 MY-Thought™. All rights reserved.</span>
+      <span>Think. Create. Grow.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
