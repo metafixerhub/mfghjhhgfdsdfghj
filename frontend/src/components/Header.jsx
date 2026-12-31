@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCart } from '../context/CartContext.jsx';
 
 export default function Header() {
   const { user, signOut } = useAuth();
+  const { count } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -32,14 +34,13 @@ export default function Header() {
           <div className="nav-actions">
             <div className="search-bar" style={{ width: 200 }}>
               <input type="text" placeholder="Search products..." aria-label="Search" />
-              <button aria-label="Search">⌕</button>
             </div>
-            <Link to="/cart" className="icon-btn" aria-label="Cart">🛒<span className="badge cart-count">0</span></Link>
+            <Link to="/cart" className="icon-btn" aria-label="Cart">🛒<span className="badge cart-count">{count}</span></Link>
             <Link to="/wishlist" className="icon-btn" aria-label="Wishlist">♡<span className="badge">0</span></Link>
             {user ? (
               <div id="auth-buttons-logged-in" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="icon-btn" style={{ cursor: 'pointer', color: 'var(--white)' }}>
-                  👤 <span id="user-email" style={{ color: 'var(--gold)', fontWeight: 600, marginLeft: 6 }}>{user.email}</span>
+                  👤 <span style={{ color: 'var(--gold)', fontWeight: 600, marginLeft: 6 }}>{user.email || user.name}</span>
                 </span>
                 <button onClick={handleSignOut} className="icon-btn" aria-label="Sign out">🚪</button>
               </div>

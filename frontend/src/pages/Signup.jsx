@@ -8,7 +8,7 @@ export default function Signup() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const { signUp } = useAuth();
+  const { signUp, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -49,6 +49,10 @@ export default function Signup() {
               {loading ? 'Creating account...' : 'Create Account'}
             </button>
           </form>
+          <div style={{ margin: '20px 0', textAlign: 'center', color: 'var(--text-muted)' }}>— or —</div>
+          <button className="btn btn--outline btn--full btn--lg" onClick={() => signInWithGoogle()} disabled={loading}>
+            🔐 Sign up with Google
+          </button>
           <p className="text-center mt-40" style={{ color: 'var(--grey-soft)', fontSize: '0.9rem', marginTop: 24 }}>
             Already have an account? <Link to="/login" style={{ color: 'var(--gold)' }}>Sign In</Link>
           </p>

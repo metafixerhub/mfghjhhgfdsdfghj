@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Routes, Route, useNavigate } from 'react-router-dom';
 import Header from './components/Header.jsx';
 import Footer from './components/Footer.jsx';
 import Home from './pages/Home.jsx';
@@ -13,8 +13,22 @@ import OrderSuccess from './pages/OrderSuccess.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import AdminLogin from './pages/AdminLogin.jsx';
 import Admin from './pages/Admin.jsx';
-import { AuthProvider } from './context/AuthContext.jsx';
+import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
+
+function GoogleCallback() {
+  const { handleGoogleCallback } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    (async () => {
+      try {
+        await handleGoogleCallback();
+      } catch (_) {}
+      navigate('/');
+    })();
+  }, [handleGoogleCallback, navigate]);
+  return <div className="section"><div className="container"><p>Signing in with Google...</p></div></div>;
+}
 
 export default function App() {
   return (
@@ -34,6 +48,7 @@ export default function App() {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/auth/google/callback" element={<GoogleCallback />} />
           </Routes>
         </main>
         <Footer />

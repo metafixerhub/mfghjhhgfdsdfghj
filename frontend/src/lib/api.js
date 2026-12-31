@@ -13,6 +13,7 @@ export const API = {
     return data;
   },
 
+  // Products
   getProducts(params) {
     const qs = params ? '?' + new URLSearchParams(params).toString() : '';
     return this.request('/api/products' + qs);
@@ -20,15 +21,50 @@ export const API = {
   getProduct(id) {
     return this.request('/api/products/' + encodeURIComponent(id));
   },
+
+  // Orders
   createOrder(payload) {
     return this.request('/api/orders', { method: 'POST', body: JSON.stringify(payload) });
   },
   getOrder(orderId) {
     return this.request('/api/orders/' + encodeURIComponent(orderId));
   },
+
+  // Payment
   initiatePayment(payload) {
     return this.request('/api/payment/initiate', { method: 'POST', body: JSON.stringify(payload) });
   },
+
+  // Auth
+  authRegister(payload) {
+    return this.request('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  authLogin(payload) {
+    return this.request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) });
+  },
+  authGoogle(payload) {
+    return this.request('/api/auth/google', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  // Upload
+  upload(payload) {
+    return this.request('/api/upload', { method: 'POST', body: JSON.stringify(payload) });
+  },
+
+  // User cart
+  getCart(userId) {
+    return this.request('/api/users/' + encodeURIComponent(userId) + '/cart');
+  },
+  saveCart(userId, cart) {
+    return this.request('/api/users/' + encodeURIComponent(userId) + '/cart', { method: 'PUT', body: JSON.stringify({ cart }) });
+  },
+
+  // User profile
+  getUser(userId) {
+    return this.request('/api/users/' + encodeURIComponent(userId));
+  },
+
+  // Admin
   adminLogin(username, password) {
     return this.request('/api/admin/login', { method: 'POST', body: JSON.stringify({ username, password }) });
   },
@@ -38,11 +74,20 @@ export const API = {
   adminProducts(token) {
     return this.request('/api/admin/products', { headers: { 'x-admin-token': token } });
   },
+  adminUsers(token) {
+    return this.request('/api/admin/users', { headers: { 'x-admin-token': token } });
+  },
+  adminAnalytics(token) {
+    return this.request('/api/admin/analytics', { headers: { 'x-admin-token': token } });
+  },
   createProduct(token, body) {
     return this.request('/api/admin/products', { method: 'POST', headers: { 'x-admin-token': token }, body: JSON.stringify(body) });
   },
   deleteProduct(token, id) {
     return this.request('/api/admin/products/' + encodeURIComponent(id), { method: 'DELETE', headers: { 'x-admin-token': token } });
+  },
+  updateProduct(token, id, body) {
+    return this.request('/api/admin/products/' + encodeURIComponent(id), { method: 'PUT', headers: { 'x-admin-token': token }, body: JSON.stringify(body) });
   },
   updateOrderStatus(token, orderId, status) {
     return this.request('/api/admin/orders/' + encodeURIComponent(orderId) + '/status', { method: 'PUT', headers: { 'x-admin-token': token }, body: JSON.stringify({ status }) });

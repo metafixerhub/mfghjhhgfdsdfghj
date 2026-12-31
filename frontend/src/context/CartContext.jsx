@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const CartContext = createContext(null);
 
@@ -19,11 +19,11 @@ export function CartProvider({ children }) {
 
   function addItem(product) {
     setItems((prev) => {
-      const existing = prev.find((i) => i.id === product.id);
+      const existing = prev.find((i) => i.id === product._id || i.id === product.id);
       if (existing) {
-        return prev.map((i) => i.id === product.id ? { ...i, qty: i.qty + 1 } : i);
+        return prev.map((i) => i.id === (product._id || product.id) ? { ...i, qty: i.qty + 1 } : i);
       }
-      return [...prev, { ...product, qty: 1 }];
+      return [...prev, { id: product._id || product.id, name: product.name, price: product.price, category: product.category, qty: 1 }];
     });
   }
 
@@ -43,8 +43,12 @@ export function CartProvider({ children }) {
     return items.reduce((sum, i) => sum + (i.price || 0) * (i.qty || 1), 0);
   }
 
+  function count() {
+    return items.reduce((s, i) => s + (i.qty || 1), 0);
+  }
+
   return (
-    <CartContext.Provider value={{ items, addItem, removeItem, updateQty, clearCart, total }}>
+    <CartContext.Provider value={{ items, addItem, removeItem, updateQty, clearCart, total, count }}>
       {children}
     </CartContext.Provider>
   );

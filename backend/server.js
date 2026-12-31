@@ -476,6 +476,215 @@ app.put('/api/admin/orders/:orderId/status', async (req, res) => {
   }
 });
 
+
+// ---------------------------------------------------------------
+// Authentication (MongoDB-based, replaces blocked Firebase)
+// ---------------------------------------------------------------
+const userAttempts = new Map();
+const LOGIN_MAX_PER_DAY = 20;
+const LOGIN_LOCK_MS = 24 * 60 * 60 * 1000;
+
+function hashPassword(password, salt) {
+  return crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
+}
+
+function getLoginLockout(ip) {
+  const rec = userAttempts.get(ip);
+  if (!rec) return false;
+  const now = Date.now();
+  if (rec.lockedUntil && now < rec.lockedUntil) return rec.lockedUntil - now;
+  if (rec.dayStart && now - rec.dayStart > 24 * 60 * 60 * 1000) {
+    rec.count = 0;
+    rec.dayStart = now;
+  }
+  return false;
+}
+
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ success: false, error: 'Email and password required' });
+    }
+    const existing = await db.collection('users').findOne({ email });
+    if (existing) {
+      return res.status(409).json({ success: false, error: 'User already exists' });
+    }
+    const salt = crypto.randomBytes(16).toString('hex');
+    const passwordHash = hashPassword(password, salt);
+    const userDoc = {
+      name: name || '',
+      email,
+      passwordHash,
+      salt,
+      provider: 'email',
+      cart: [],
+      purchases: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const result = await db.collection('users').insertOne(userDoc);
+    res.json({ success: true, userId: result.insertedId.toString(), email });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const ip = req.ip || req.socket.remoteAddress;
+    const lockMs = getLoginLockout(ip);
+    if (lockMs) {
+      const hours = Math.ceil(lockMs / 3600000);
+      return res.status(429).json({ success: false, error: 'Too many attempts. Try again in ' + hours + ' hour(s).' });
+    }
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ success: false, error: 'Email and password required' });
+    }
+    const rec = userAttempts.get(ip) || { count: 0, dayStart: Date.now(), lockedUntil: 0 };
+    const user = await db.collection('users').findOne({ email });
+    if (!user) {
+      rec.count += 1;
+      if (rec.count >= LOGIN_MAX_PER_DAY) {
+        rec.lockedUntil = Date.now() + LOGIN_LOCK_MS;
+        rec.count = 0;
+        userAttempts.set(ip, rec);
+        return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 24 hours.' });
+      }
+      userAttempts.set(ip, rec);
+      return res.status(401).json({ success: false, error: 'Invalid credentials.' });
+    }
+    const expectedHash = hashPassword(password, user.salt);
+    if (expectedHash !== user.passwordHash) {
+      rec.count += 1;
+      if (rec.count >= LOGIN_MAX_PER_DAY) {
+        rec.lockedUntil = Date.now() + LOGIN_LOCK_MS;
+        rec.count = 0;
+        userAttempts.set(ip, rec);
+        return res.status(429).json({ success: false, error: 'Too many attempts. Locked for 24 hours.' });
+      }
+      userAttempts.set(ip, rec);
+      return res.status(401).json({ success: false, error: 'Invalid credentials.' });
+    }
+    userAttempts.delete(ip);
+    const token = crypto.createHash('sha256').update(user.email + ':' + Date.now()).digest('hex');
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        provider: user.provider,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/auth/google', async (req, res) => {
+  try {
+    const { email, name, googleId, avatar } = req.body;
+    if (!email) {
+      return res.status(400).json({ success: false, error: 'Google email required' });
+    }
+    let user = await db.collection('users').findOne({ email });
+    if (!user) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      const userDoc = {
+        name: name || '',
+        email,
+        passwordHash: null,
+        salt,
+        provider: 'google',
+        googleId,
+        avatar: avatar || '',
+        cart: [],
+        purchases: [],
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const result = await db.collection('users').insertOne(userDoc);
+      user = { ...userDoc, _id: result.insertedId };
+    }
+    const token = crypto.createHash('sha256').update(user.email + ':' + Date.now()).digest('hex');
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        provider: user.provider,
+        avatar: user.avatar,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// File upload (base64)
+// ---------------------------------------------------------------
+app.post('/api/upload', async (req, res) => {
+  try {
+    const { file, fileName, mimeType } = req.body;
+    if (!file || !fileName || !mimeType) {
+      return res.status(400).json({ success: false, error: 'file, fileName, mimeType required' });
+    }
+    const dataUrl = 'data:' + mimeType + ';base64,' + file;
+    res.json({ success: true, url: dataUrl, fileName, mimeType });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// Admin analytics
+// ---------------------------------------------------------------
+app.get('/api/admin/analytics', async (req, res) => {
+  try {
+    const token = req.headers['x-admin-token'];
+    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const [userCount, orderCount, productCount, revenue] = await Promise.all([
+      db.collection('users').countDocuments(),
+      db.collection('orders').countDocuments(),
+      db.collection('products').countDocuments(),
+      db.collection('orders').aggregate([{ $group: { _id: null, total: { $sum: '$totalAmount' } } }]).toArray(),
+    ]);
+    const totalRevenue = revenue.length > 0 ? revenue[0].total : 0;
+    res.json({
+      success: true,
+      analytics: {
+        users: userCount,
+        orders: orderCount,
+        products: productCount,
+        revenue: totalRevenue,
+        clusters: 1,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
+// Admin: list users
+// ---------------------------------------------------------------
+app.get('/api/admin/users', async (req, res) => {
+  try {
+    const token = req.headers['x-admin-token'];
+    if (!token) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const users = await db.collection('users').find({}, { projection: { passwordHash: 0, salt: 0 } }).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, users });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // ---------------------------------------------------------------
 // 404 handler
 // ---------------------------------------------------------------
