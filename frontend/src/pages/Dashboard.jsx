@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { API, showToast } from '../lib/api';
+import { API } from '../lib/api';
+import { showToast } from '../lib/api';
 
 export default function Dashboard() {
   const { user, signOut } = useAuth();
@@ -12,6 +13,17 @@ export default function Dashboard() {
     if (!user) navigate('/login');
   }, [user, navigate]);
 
+  useEffect(() => {
+    if (!user) return;
+    API.getUser(user.id)
+      .then(d => {
+        if (d.user && d.user.purchases) setOrders(d.user.purchases || []);
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const handleLogout = () => { signOut(); navigate('/login'); };
+
   return (
     <section className="section">
       <div className="container">
@@ -19,12 +31,12 @@ export default function Dashboard() {
           <h2>Your Dashboard</h2>
           <Link to="/" className="btn btn--outline btn--sm">← Back to Site</Link>
         </div>
-        <p style={{ color: 'var(--text-dim)' }}>Welcome, {user?.email || 'User'}. Manage your purchases, downloads and orders.</p>
+        <p style={{ color: 'var(--text-dim)' }}>Welcome, {user?.email || 'User'}. Manage your purchases and downloads.</p>
 
         <div className="admin-stats mt-40">
-          <div className="stat-card"><span className="big">{orders.length}</span><span className="label">Total Orders</span></div>
-          <div className="stat-card"><span className="big">0</span><span className="label">Downloads</span></div>
-          <div className="stat-card"><span className="big">₹0</span><span className="label">Total Spent</span></div>
+          <div className="stat-card"><span className="big">{orders.length}</span><span className="label">Orders</span></div>
+          <div className="stat-card"><span className="big">{orders.filter(o => o.status === 'completed').length}</span><span className="label">Completed</span></div>
+          <div className="stat-card"><span className="big">₹{orders.reduce((s, o) => s + (o.totalAmount || 0), 0).toFixed(0)}</span><span className="label">Total Spent</span></div>
         </div>
 
         <h3 style={{ marginTop: 40 }}>My Orders</h3>
@@ -45,7 +57,7 @@ export default function Dashboard() {
             </div>
           )}
         </div>
-        <div style={{ marginTop: 40 }}><button className="btn btn--outline" onClick={() => { signOut(); navigate('/'); }}>Sign Out</button></div>
+        <div style={{ marginTop: 40 }}><button className="btn btn--outline" onClick={handleLogout}>Sign Out</button></div>
       </div>
     </section>
   );

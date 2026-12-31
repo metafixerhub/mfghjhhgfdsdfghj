@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -18,7 +18,7 @@ export default function Checkout() {
     setProcessing(true);
     try {
       const orderPayload = {
-        userId: user?.uid || 'guest',
+        userId: user?.id || 'guest',
         userName: form.name || 'Guest',
         userEmail: form.email,
         totalAmount: total,

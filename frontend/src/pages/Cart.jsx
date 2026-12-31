@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
-import { API, showToast } from '../lib/api';
+import { API } from '../lib/api';
+import { showToast } from '../lib/api';
 
 export default function Cart() {
-  const { items, removeItem, updateQty, clearCart, total } = useCart();
+  const { items, removeItem, updateQty, clearCart, total, count } = useCart();
 
   return (
     <section className="section">
