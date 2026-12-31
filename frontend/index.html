@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/design-system.css" />
+<link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
 <!-- Firebase App (required for SDK installation) -->
@@ -19,8 +20,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-auth-compat.js"></script>
 <!-- Firebase Firestore -->
 <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+<!-- Shared interactions -->
+<script src="js/main.js"></script>
+<!-- API helper -->
+<script src="js/api.js"></script>
 
-<!-- Firebase Configuration (from user provided) -->
+<!-- Firebase Configuration -->
 <script>
   const firebaseConfig = {
     apiKey: "AIzaSyAVopDHwr10OUIA4MMURQi1V6CGLqLeduQ",
@@ -35,12 +40,14 @@
   const app = firebase.initializeApp(firebaseConfig);
   const analytics = firebase.analytics(app);
   const auth = firebase.auth(app);
+  const db = firebase.firestore(app);
 </script>
 
 <div class="announcement-bar">
   🎉 New drop: AI Prompt Library v2 — 50% off for early members
   <a href="explore.html">Shop Now</a>
 </div>
+
 <header class="site-header">
   <div class="container">
     <a href="index.html" class="logo"><span class="mark">M</span> MY<span class="accent">Thought</span></a>
@@ -58,19 +65,17 @@
         <button aria-label="Search">⌕</button>
       </div>
       <div id="auth-buttons">
-        <!-- Shown when user is NOT logged in -->
         <div id="auth-buttons-guest">
           <a href="wishlist.html" class="icon-btn" aria-label="Wishlist">♡<span class="badge">0</span></a>
           <a href="cart.html" class="icon-btn" aria-label="Cart">🛒<span class="badge cart-count">0</span></a>
           <a href="login.html" class="btn btn--gold btn--sm">Sign In</a>
         </div>
-        <!-- Shown when user IS logged in -->
         <div id="auth-buttons-logged-in" style="display:none;">
           <span class="icon-btn" style="cursor:pointer;color:var(--white);" id="user-display" aria-label="User menu">
             👤
             <span id="user-email" style="color:var(--gold);font-weight:600;margin-left:6px;"></span>
           </span>
-          <a href="javascript:firebase.auth().signOut()" class="icon-btn" style="margin-left:8px;" aria-label="Sign out">🚪</a>
+          <a href="javascript:auth.signOut()" class="icon-btn" style="margin-left:8px;" aria-label="Sign out">🚪</a>
         </div>
       </div>
       <button class="icon-btn mobile-menu-btn" aria-label="Menu">☰</button>
@@ -94,54 +99,146 @@
 </div>
 
 <!-- ============================
-   AUTH STATE CHANGED HANDLER
+   HERO SECTION
+   ============================ -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-grid">
+      <div class="hero-content">
+        <span class="hero-badge">New Drop • AI Prompt Library v2</span>
+        <h1>Think. Create.<br><span class="gold">Grow.</span></h1>
+        <p>Digital products, creative resources, templates, eBooks and AI tools built for makers, students and founders.</p>
+        <div class="hero-actions">
+          <a href="explore.html" class="btn btn--gold btn--lg">Explore Products</a>
+          <a href="free.html" class="btn btn--glass btn--lg">Free Resources</a>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat"><div class="num">41+</div><div class="label">Pages &amp; Templates</div></div>
+          <div class="hero-stat"><div class="num">500+</div><div class="label">AI Prompts</div></div>
+          <div class="hero-stat"><div class="num">12</div><div class="label">Categories</div></div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="floating-card floating-card--1">
+          <div style="font-size:2rem;">📱</div>
+          <div style="font-size:0.85rem;font-weight:700;margin-top:8px;">Mobile Ready</div>
+        </div>
+        <div class="floating-card floating-card--2">
+          <div style="font-size:2rem;">💳</div>
+          <div style="font-size:0.85rem;font-weight:700;margin-top:8px;">Secure Payments</div>
+        </div>
+        <div class="floating-card floating-card--3">
+          <div style="font-size:2rem;">🚀</div>
+          <div style="font-size:0.85rem;font-weight:700;margin-top:8px;">Instant Delivery</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================
+   CATEGORIES
+   ============================ -->
+<section class="section compact">
+  <div class="container">
+    <div class="section-header center">
+      <h2 class="section-title">Shop by <span class="gold">Category</span></h2>
+      <p class="section-subtitle">Find exactly what you need — from AI tools to design templates.</p>
+    </div>
+    <div class="categories-grid">
+      <a href="explore.html?cat=ai" class="cat-card">
+        <div class="cat-icon">🤖</div>
+        <h3>AI Tools</h3>
+      </a>
+      <a href="explore.html?cat=design" class="cat-card">
+        <div class="cat-icon">🎨</div>
+        <h3>Design</h3>
+      </a>
+      <a href="explore.html?cat=templates" class="cat-card">
+        <div class="cat-icon">📄</div>
+        <h3>Templates</h3>
+      </a>
+      <a href="explore.html?cat=ebooks" class="cat-card">
+        <div class="cat-icon">📖</div>
+        <h3>eBooks</h3>
+      </a>
+      <a href="explore.html?cat=business" class="cat-card">
+        <div class="cat-icon">💼</div>
+        <h3>Business</h3>
+      </a>
+      <a href="explore.html?cat=free" class="cat-card">
+        <div class="cat-icon">🆓</div>
+        <h3>Free Resources</h3>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================
+   FEATURED PRODUCTS
+   ============================ -->
+<section class="section">
+  <div class="container">
+    <div class="section-header center">
+      <h2 class="section-title">Featured <span class="gold">Products</span></h2>
+      <p class="section-subtitle">Handpicked digital products to help you learn, create and grow.</p>
+    </div>
+    <div class="products-grid" id="products-grid">
+      <!-- Products loaded dynamically from backend -->
+    </div>
+  </div>
+</section>
+
+<!-- ============================
+   AUTH STATE + PRODUCTS LOADER
    ============================ -->
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-  // Listen for auth state changes
-  const unsub = onAuthStateChanged(auth, async (user) => {
+  // Auth state
+  auth.onAuthStateChanged((user) => {
     if (user) {
-      // User is signed in
-      displayUserInfo(user);
-      
-      // TODO: Fetch user's purchase history from Firestore
-      // const userDoc = await doc(db, 'users', uid).get();
-      // if (userDoc.exists) { /* show purchased products */ }
-      
-      // Hide guest buttons, show logged-in buttons
       document.getElementById('auth-buttons-guest').style.display = 'none';
       document.getElementById('auth-buttons-logged-in').style.display = 'block';
       document.getElementById('user-email').textContent = user.email;
     } else {
-      // User is signed out
       document.getElementById('auth-buttons-guest').style.display = 'block';
       document.getElementById('auth-buttons-logged-in').style.display = 'none';
     }
   });
 
-  // Helper function to display user info
-  function displayUserInfo(user) {
-    const email = user.email || user.displayName || 'User';
-    document.getElementById('user-email').textContent = email;
+  // Load products from backend
+  async function loadProducts() {
+    const grid = document.getElementById('products-grid');
+    try {
+      const res = await fetch(window.MT_API_BASE + '/api/products');
+      const data = await res.json();
+      if (data.success && data.products && data.products.length > 0) {
+        grid.innerHTML = data.products.map(p => `
+          <div class="product-card">
+            <div class="product-thumb">
+              ${p.image ? '<img src="' + p.image + '" alt="' + p.name + '">' : '📦'}
+              ${p.badge ? '<span class="product-badge">' + p.badge + '</span>' : ''}
+            </div>
+            <div class="product-body">
+              <div class="product-cat">${p.category || 'Product'}</div>
+              <div class="product-title">${p.name}</div>
+              <p class="product-desc">${p.description || ''}</p>
+              <div class="product-footer">
+                <div class="product-price">₹${p.price}</div>
+                <a href="product.html?id=${p._id}" class="btn btn--gold btn--sm">View</a>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        grid.innerHTML = '';
+      }
+    } catch (err) {
+      console.error('Failed to load products:', err);
+      grid.innerHTML = '';
+    }
   }
-  
-  // Auto-sign-out button in header
-  const signOutBtn = document.querySelector('#auth-buttons-logged-in a[href*="signOut"]');
-  if (signOutBtn) {
-    signOutBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      auth.signOut().then(() => {
-        // Trigger the DOM update manually
-        onAuthStateChanged(auth, (user) => {
-          if (!user) {
-            document.getElementById('auth-buttons-guest').style.display = 'block';
-            document.getElementById('auth-buttons-logged-in').style.display = 'none';
-          }
-        });
-      });
-    });
-  }
-});
+
+  document.addEventListener('DOMContentLoaded', loadProducts);
 </script>
 
 </body>
