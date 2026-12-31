@@ -56,7 +56,7 @@ FAMGATEWAY_BASE_URL=https://api.famgateway.in
 
 # Frontend URL (your Vercel domain)
 FRONTEND_URL=https://my-thought.vercel.app
-API_BASE_URL=https://my-thought-backend.onrender.com
+API_BASE_URL=https://mymm-apis.onrender.com
 ```
 
 ### Step C — Push backend to GitHub
@@ -74,7 +74,7 @@ git push origin master
    - **Build command:** `npm install`
    - **Start command:** `node server.js`
 4. Add **Environment Variables** from your `.env` (everything except `PORT` which Render sets automatically).
-5. Deploy. You'll get a URL like `https://my-thought-backend.onrender.com`.
+5. Deploy. You'll get a URL like `https://mymm-apis.onrender.com`.
 
 ### Step E — Seed products
 Run locally once (with `.env` filled in):
@@ -92,7 +92,7 @@ On every page that calls the API, set `window.MT_API_BASE` before loading `js/ap
 
 ```html
 <script>
-  window.MT_API_BASE = "https://my-thought-backend.onrender.com";
+  window.MT_API_BASE = "https://mymm-apis.onrender.com";
 </script>
 ```
 
