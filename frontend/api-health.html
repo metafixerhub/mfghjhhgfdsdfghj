@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>API Health Check — MY-Thought</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/design-system.css" />
+</head>
+<body>
+<div class="announcement-bar">
+  🔧 API Health Check — Diagnose backend connectivity
+</div>
+
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="logo"><span class="mark">M</span> MY<span class="accent">Thought</span></a>
+    <div class="nav-actions">
+      <a href="/">Home</a>
+    </div>
+  </div>
+</header>
+
+<div class="section">
+  <div class="container">
+    <h2 style="text-align:center;">Backend API Health Check</h2>
+    <p style="text-align:center; color:var(--grey-soft); margin-bottom:32px;">Testing connectivity to your backend at <code>https://mymm-apis.onrender.com</code></p>
+    
+    <div style="background:var(--bg-glass); border:1px solid var(--border-glass); border-radius:var(--radius-lg); padding:32px; max-width:600px; margin:0 auto;">
+      
+      <div id="status-pre" style="display:block; color:var(--grey-soft);">Checking...</div>
+      <div id="status-ok" style="display:none; color:var(--success);">✅ Backend is reachable</div>
+      <div id="status-fail" style="display:none; color:var(--danger);">❌ Backend unreachable</div>
+      
+      <h3 style="margin-top:16px;">Endpoints</h3>
+      <ul style="list-style:none; padding:0;">
+        <li><button class="btn btn--outline btn--sm" onclick="testHealth()">GET /health</button></li>
+        <li><button class="btn btn--outline btn--sm" onclick="testAdminLogin()">POST /api/admin/login</button></li>
+      </ul>
+      
+      <div id="results" style="margin-top:24px; display:none;"></div>
+      
+    </div>
+    
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+  const API_BASE = window.MT_API_BASE || 'https://mymm-apis.onrender.com';
+
+  async function testHealth() {
+    showResults('checking /health...');
+    try {
+      const res = await fetch(API_BASE + '/api/health');
+      const data = await res.json();
+      showResults('✅ /health OK', JSON.stringify(data, null, 2));
+    } catch (err) {
+      showResults('❌ /health FAILED', err.message);
+    }
+  }
+
+  async function testAdminLogin() {
+    showResults('testing /api/admin/login...', 'Sending credentials...');
+    try {
+      const res = await fetch(API_BASE + '/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'admin', password: 'change-me-now-in-render-env' })
+      });
+      const data = await res.json();
+      showResults('✅ /api/admin/login response', JSON.stringify(data, null, 2));
+      if (!data.success) {
+        showToast('Login failed: ' + (data.error || 'invalid credentials'));
+      }
+    } catch (err) {
+      showResults('❌ /api/admin/login FAILED', err.message);
+    }
+  }
+
+  function showResults(details, raw) {
+    document.getElementById('status-pre').style.display = 'none';
+    document.getElementById('status-ok').style.display = data && data.success ? 'block' : 'none';
+    document.getElementById('status-fail').style.display = data && !data.success || !data ? 'block' : 'none';
+    document.getElementById('results').innerHTML = '<strong>' + details + '</strong><pre style="background:var(--bg-card); padding:16px; border-radius:var(--radius-md); margin-top:8px; overflow:auto; max-height:300px;">' + (raw || '') + '</pre>';
+    document.getElementById('results').style.display = 'block';
+  }
+</script>
+</body>
+</html>
