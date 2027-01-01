@@ -33,7 +33,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 MY-Thought™. All rights reserved.</span>
+          <span>© 2027 MY-Thought™. All rights reserved.</span>
           <span>Think. Create. Grow.</span>
         </div>
       </div>
