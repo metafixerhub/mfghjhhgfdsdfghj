@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCart } from '../context/CartContext.jsx';
 import LoadingOverlay from '../components/LoadingOverlay';
 
 const API_BASE = window.MT_API_BASE || 'https://mt-servid.onrender.com';
@@ -18,6 +19,8 @@ export default function Home() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const heroRef = useRef(null);
+  const navigate = useNavigate();
+  const { addItem } = useCart();
 
   useEffect(() => {
     fetch(API_BASE + '/api/products')
@@ -126,7 +129,10 @@ export default function Home() {
                       <p className="product-desc">{(p.description || '').slice(0, 120)}...</p>
                       <div className="product-footer">
                         <div className="price">₹{p.totalPayable || p.price}</div>
-                        <button className="btn btn--gold btn--sm">Add to Cart</button>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button className="btn btn--gold btn--sm" onClick={() => { addItem(p); showToast(p.name + ' added ✓'); }}>Add to Cart</button>
+                          <button className="btn btn--outline btn--sm" onClick={() => { addItem(p); navigate('/checkout'); }}>Buy Now</button>
+                        </div>
                       </div>
                     </div>
                   </Link>
