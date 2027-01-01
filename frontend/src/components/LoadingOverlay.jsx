@@ -70,7 +70,37 @@ const LoadingDots = ({
   );
 };
 
-const LoadingElastic = ({ size = 40, color = 'var(--mythought-accent)', className }) => {
+const LoadingFoldingCube = ({ size = 40, color = 'var(--mythought-accent)', className }) => {
+  const [state, setState] = useState({ rotation: 0 });
+
+  useEffect(() => {
+    let animationId;
+    const animate = () => {
+      setState(prev => {
+        const newRotation = (prev.rotation + 15) % 360;
+        return { rotation: newRotation };
+      });
+      animationId = requestAnimationFrame(animate);
+    };
+    animate();
+    return () => cancelAnimationFrame(animationId);
+  }, []);
+
+  return (
+    <div className={className} style={{
+      width: size, height: size,
+      position: 'relative',
+      transform: `rotateZ(${state.rotation}deg)`
+    }}>
+      <div className="sk-folding-cube">
+        <div className="sk-cube1 sk-cube"></div>
+        <div className="sk-cube2 sk-cube"></div>
+        <div className="sk-cube3 sk-cube"></div>
+        <div className="sk-cube4 sk-cube"></div>
+      </div>
+    </div>
+  );
+};
   const [state, setState] = useState({ x: 1, y: 1, bounce: 0 });
 
   useEffect(() => {
