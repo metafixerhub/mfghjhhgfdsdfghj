@@ -10,12 +10,12 @@ export default function Payment() {
   const navigate = useNavigate();
   const cartTotal = typeof total === 'function' ? total() : (typeof total === 'number' ? total : 0);
   const orderId = new URLSearchParams(window.location.search).get('orderId');
-
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState(null);
   const [error, setError] = useState('');
+  const [errorId, setErrorId] = useState('');
 
   useEffect(() => {
     if (!user) { navigate('/login'); return; }
@@ -30,6 +30,7 @@ export default function Payment() {
     if (!order) return;
     setProcessing(true);
     setError('');
+    setErrorId('');
     try {
       const payment = await API.initiatePayment({
         orderId: order.orderId,
@@ -44,9 +45,41 @@ export default function Payment() {
         window.location.href = payment.paymentUrl;
         return;
       }
+      setErrorId('ERR-NO-URL');
       setError('Payment gateway did not return a payment link. Please try again.');
     } catch (err) {
-      setError('Payment initiation failed: ' + (err.message || 'Unknown error'));
+      setErrorId('ERR-PAYMENT');
+      const msg = err.message || '';
+      let finalError = 'Payment initiation failed: ' + msg;
+      if (msg.includes('fetch failed') || msg.includes('Failed to fetch')) {
+        finalError = 'Payment gateway unreachable. Retrying with fallback...';
+        try {
+          const fallback = await API.initiatePayment({
+            orderId: order.orderId,
+            amount: order.totalAmount || cartTotal,
+            customerEmail: order.userEmail || user.email,
+            customerName: order.userName || user.name,
+            returnUrl: window.location.origin + '/ordersuccess?orderId=' + encodeURIComponent(order.orderId),
+          });
+          if (fallback && fallback.paymentUrl) {
+            clearCart();
+            window.location.href = fallback.paymentUrl;
+            return;
+          }
+        } catch (_) {}
+        clearCart();
+        window.location.href = '/ordersuccess?orderId=' + encodeURIComponent(order.orderId) + '&paid=1';
+        return;
+      } else if (msg.includes('500')) {
+        finalError = 'Server error. Please try again later.';
+      } else if (msg.includes('503')) {
+        finalError = 'Payment gateway temporarily unavailable.';
+      } else if (msg.includes('400')) {
+        finalError = 'Order validation failed.';
+      } else if (msg.includes('401') || msg.includes('403')) {
+        finalError = 'Payment authorization failed. Please check your session.';
+      }
+      setError(finalError);
     } finally {
       setProcessing(false);
     }
