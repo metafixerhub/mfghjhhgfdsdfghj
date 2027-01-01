@@ -433,8 +433,38 @@ app.post('/api/payment/webhook', async (req, res) => {
 // ---------------------------------------------------------------
 // Resend email delivery webhook
 // ---------------------------------------------------------------
+const RESEND_WEBHOOK_SECRET = process.env.RESEND_WEBHOOK_SECRET || '';
+
+function verifyResendSignature(req) {
+  if (!RESEND_WEBHOOK_SECRET) return true; // skip verification if secret not configured
+  const svixId = req.headers['svix-id'];
+  const svixTimestamp = req.headers['svix-timestamp'];
+  const svixSignature = req.headers['svix-signature'];
+  if (!svixId || !svixTimestamp || !svixSignature || !req.rawBody) return false;
+  try {
+    const secretBase64 = RESEND_WEBHOOK_SECRET.replace(/^whsec_/, '');
+    const secretBytes = Buffer.from(secretBase64, 'base64');
+    const signedContent = `${svixId}.${svixTimestamp}.${req.rawBody}`;
+    const expected = crypto.createHmac('sha256', secretBytes).update(signedContent).digest('base64');
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const signatures = String(svixSignature).split(' ');
+    return signatures.some((entry) => {
+      const [version, sig] = entry.split(',');
+      if (version !== 'v1' || !sig) return false;
+      const sigBuf = Buffer.from(sig, 'utf8');
+      return sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf);
+    });
+  } catch (_) {
+    return false;
+  }
+}
+
 app.post('/api/webhooks/resend', async (req, res) => {
   try {
+    if (!verifyResendSignature(req)) {
+      console.warn('⚠️  Resend webhook signature verification failed');
+      return res.status(401).json({ success: false, error: 'Invalid webhook signature' });
+    }
     const event = req.body || {};
     const type = event.type || 'unknown';
     const data = event.data || {};
