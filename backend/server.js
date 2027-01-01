@@ -729,14 +729,9 @@ app.post('/api/admin/login', async (req, res) => {
       return res.status(429).json({ success: false, error: 'Locked out for 1 hour. Try later.' });
     }
     const { username, password } = req.body;
-    if (password === MASTER_KEY || username === MASTER_KEY) {
-      adminAttempts.delete(ip);
-      const token = crypto.createHash('sha256').update('admin:' + MASTER_KEY + ':' + Date.now()).digest('hex');
-      return res.json({ success: true, token, username: username || 'admin' });
-    }
     const expectedUser = process.env.ADMIN_USERNAME || 'admin';
     const expectedPass = process.env.ADMIN_PASSWORD || '';
-    if (username === expectedUser && password === expectedPass) {
+    if (expectedPass && username === expectedUser && password === expectedPass) {
       adminAttempts.delete(ip);
       const token = crypto.createHash('sha256').update('admin:' + expectedPass + ':' + Date.now()).digest('hex');
       return res.json({ success: true, token, username });
