@@ -16,6 +16,10 @@ const nodemailer = require('nodemailer');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Render (and other proxies) sit in front of this app — trust the first proxy
+// hop so express-rate-limit can correctly identify clients by IP.
+app.set('trust proxy', 1);
+
 // ---------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------
@@ -81,16 +85,25 @@ connectMongo();
 // ---------------------------------------------------------------
 // Email (OTP) mailer
 // ---------------------------------------------------------------
+// Render's free tier often blocks outbound SMTP (ports 25/465/587), so we
+// prefer an HTTP-based transactional email provider when configured.
+// Supported providers (pick ONE):
+//   1. Resend   -> set RESEND_API_KEY (https://resend.com, free tier)
+//   2. Gmail SMTP -> set GMAIL_USER + GMAIL_APP_PASSWORD (works locally)
+// If neither is set, OTPs are only logged to the console (dev mode).
+const RESEND_API_KEY = process.env.RESEND_API_KEY;
+const RESEND_FROM = process.env.RESEND_FROM || 'MY-Thought <onboarding@resend.dev>';
+
 function createMailer() {
   const user = process.env.GMAIL_USER || process.env.SMTP_USER;
   const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS;
-  if (!user || !pass) {
-    console.warn('⚠️  No SMTP credentials configured; OTP emails will be logged to console only.');
-    return null;
-  }
+  if (!user || !pass) return null;
   return nodemailer.createTransport({
     service: 'gmail',
     auth: { user, pass },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   });
 }
 const mailer = createMailer();
@@ -106,12 +119,40 @@ async function sendOtpEmail(email, otp, purpose) {
       <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;padding:16px;background:#151F35;border-radius:12px;color:#FACC15;">${otp}</div>
       <p style="color:#75839B;font-size:12px;margin:18px 0 0;">This code expires in 10 minutes. Never share it with anyone.</p>
     </div>`;
-  if (!mailer) {
-    console.log(`[OTP-DEV] ${purpose} OTP for ${email}: ${otp}`);
-    return { dev: true };
+
+  // 1) Prefer Resend (HTTP) — works on Render free tier
+  if (RESEND_API_KEY) {
+    try {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: RESEND_FROM, to: [email], subject, text, html }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data && data.message ? data.message : ('Resend HTTP ' + resp.status));
+      console.log('✅ OTP email sent via Resend to', email);
+      return { sent: true, provider: 'resend' };
+    } catch (err) {
+      console.error('❌ Resend send failed:', err.message);
+      // fall through to SMTP / dev
+    }
   }
-  await mailer.sendMail({ from: `"MY-Thought™" <${MAIL_FROM}>`, to: email, subject, text, html });
-  return { sent: true };
+
+  // 2) Gmail SMTP (works locally; may be blocked on Render free tier)
+  if (mailer) {
+    try {
+      await mailer.sendMail({ from: `"MY-Thought™" <${MAIL_FROM}>`, to: email, subject, text, html });
+      console.log('✅ OTP email sent via SMTP to', email);
+      return { sent: true, provider: 'smtp' };
+    } catch (err) {
+      console.error('❌ SMTP send failed:', err.message);
+      // fall through to dev
+    }
+  }
+
+  // 3) Dev fallback
+  console.log(`[OTP-DEV] ${purpose} OTP for ${email}: ${otp}`);
+  return { dev: true };
 }
 
 // ---------------------------------------------------------------
