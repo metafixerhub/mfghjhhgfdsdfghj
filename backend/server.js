@@ -161,7 +161,7 @@ app.get('/api/products', async (req, res) => {
         { productId: { $regex: q, $options: 'i' } },
       ];
     }
-    const products = await db.collection('products').find(filter).sort({ createdAt: -1 }).toArray();
+    const products = await db.collection('products').find(filter, { projection: { downloadUrl: 0, sampleUrl: 0 } }).sort({ createdAt: -1 }).toArray();
     res.json({ success: true, products });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
