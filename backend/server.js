@@ -11,6 +11,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { MongoClient, ObjectId } = require('mongodb');
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -76,6 +77,42 @@ async function connectMongo() {
   process.exit(1);
 }
 connectMongo();
+
+// ---------------------------------------------------------------
+// Email (OTP) mailer
+// ---------------------------------------------------------------
+function createMailer() {
+  const user = process.env.GMAIL_USER || process.env.SMTP_USER;
+  const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS;
+  if (!user || !pass) {
+    console.warn('⚠️  No SMTP credentials configured; OTP emails will be logged to console only.');
+    return null;
+  }
+  return nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user, pass },
+  });
+}
+const mailer = createMailer();
+const MAIL_FROM = process.env.GMAIL_USER || process.env.SMTP_USER || 'noreply@mythought.app';
+
+async function sendOtpEmail(email, otp, purpose) {
+  const subject = purpose === 'reset' ? 'MY-Thought™ — Reset your password' : 'MY-Thought™ — Verify your email';
+  const text = `Your one-time password (OTP) is: ${otp}\n\nThis code expires in 10 minutes. Do not share it with anyone.\n\n— MY-Thought™`;
+  const html = `
+    <div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0B1020;color:#F8FAFC;border-radius:16px;">
+      <h2 style="font-family:'Space Grotesk',sans-serif;color:#FACC15;margin:0 0 12px;">MY-Thought™</h2>
+      <p style="color:#A7B2C5;margin:0 0 18px;">${purpose === 'reset' ? 'Use this code to reset your password.' : 'Use this code to verify your email address.'}</p>
+      <div style="font-size:32px;font-weight:700;letter-spacing:8px;text-align:center;padding:16px;background:#151F35;border-radius:12px;color:#FACC15;">${otp}</div>
+      <p style="color:#75839B;font-size:12px;margin:18px 0 0;">This code expires in 10 minutes. Never share it with anyone.</p>
+    </div>`;
+  if (!mailer) {
+    console.log(`[OTP-DEV] ${purpose} OTP for ${email}: ${otp}`);
+    return { dev: true };
+  }
+  await mailer.sendMail({ from: `"MY-Thought™" <${MAIL_FROM}>`, to: email, subject, text, html });
+  return { sent: true };
+}
 
 // ---------------------------------------------------------------
 // Health check
@@ -347,19 +384,123 @@ app.post('/api/payment/webhook', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
-// Auth
+// Email OTP verification (signup + reset password)
 // ---------------------------------------------------------------
-app.post('/api/auth/register', async (req, res) => {
+const OTP_EXPIRY_MS = 10 * 60 * 1000;
+const RESEND_COOLDOWN_MS = 60 * 1000;
+
+function generateOtp() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+// Request OTP for signup verification
+app.post('/api/auth/send-otp', async (req, res) => {
   try {
-    const { name, email, password } = req.body;
-    if (!email || !password) return res.status(400).json({ success: false, error: 'Email and password required' });
+    const { email, purpose } = req.body;
+    if (!email) return res.status(400).json({ success: false, error: 'Email required' });
+    const p = purpose === 'reset' ? 'reset' : 'signup';
+    if (p === 'signup') {
+      const existing = await db.collection('users').findOne({ email });
+      if (existing) return res.status(409).json({ success: false, error: 'An account with this email already exists' });
+    } else {
+      const existing = await db.collection('users').findOne({ email });
+      if (!existing) return res.status(404).json({ success: false, error: 'No account found for this email' });
+    }
+    const now = Date.now();
+    const last = await db.collection('otp_codes').findOne({ email, purpose: p }, { sort: { createdAt: -1 } });
+    if (last && now - new Date(last.createdAt).getTime() < RESEND_COOLDOWN_MS) {
+      return res.status(429).json({ success: false, error: 'Please wait before requesting another code' });
+    }
+    const otp = generateOtp();
+    await db.collection('otp_codes').deleteMany({ email, purpose: p });
+    await db.collection('otp_codes').insertOne({
+      email, purpose: p, code: otp,
+      expiresAt: new Date(now + OTP_EXPIRY_MS),
+      createdAt: new Date(now),
+      attempts: 0,
+    });
+    await sendOtpEmail(email, otp, p);
+    res.json({ success: true, message: 'OTP sent to ' + email });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Verify OTP (returns a short-lived verification token)
+app.post('/api/auth/verify-otp', async (req, res) => {
+  try {
+    const { email, otp, purpose } = req.body;
+    if (!email || !otp) return res.status(400).json({ success: false, error: 'Email and OTP required' });
+    const p = purpose === 'reset' ? 'reset' : 'signup';
+    const record = await db.collection('otp_codes').findOne({ email, purpose: p });
+    if (!record) return res.status(400).json({ success: false, error: 'No OTP found. Request a new one.' });
+    if (new Date(record.expiresAt) < new Date()) {
+      await db.collection('otp_codes').deleteOne({ _id: record._id });
+      return res.status(400).json({ success: false, error: 'OTP expired. Request a new one.' });
+    }
+    if (record.attempts >= 5) {
+      await db.collection('otp_codes').deleteOne({ _id: record._id });
+      return res.status(429).json({ success: false, error: 'Too many attempts. Request a new OTP.' });
+    }
+    if (record.code !== String(otp).trim()) {
+      await db.collection('otp_codes').updateOne({ _id: record._id }, { $inc: { attempts: 1 } });
+      return res.status(400).json({ success: false, error: 'Invalid OTP' });
+    }
+    // OTP valid — issue verification token
+    const verificationToken = crypto.randomBytes(24).toString('hex');
+    await db.collection('otp_codes').updateOne(
+      { _id: record._id },
+      { $set: { verified: true, verificationToken, verifiedAt: new Date() } }
+    );
+    res.json({ success: true, verificationToken });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Complete signup using a verified OTP token
+app.post('/api/auth/register-verified', async (req, res) => {
+  try {
+    const { name, email, password, verificationToken } = req.body;
+    if (!email || !password || !verificationToken) return res.status(400).json({ success: false, error: 'Missing fields' });
+    const rec = await db.collection('otp_codes').findOne({ email, purpose: 'signup', verificationToken, verified: true });
+    if (!rec) return res.status(400).json({ success: false, error: 'Email not verified. Please verify OTP first.' });
+    if (new Date(rec.expiresAt) < new Date()) return res.status(400).json({ success: false, error: 'Verification expired. Please request a new OTP.' });
     const existing = await db.collection('users').findOne({ email });
     if (existing) return res.status(409).json({ success: false, error: 'User already exists' });
     const salt = crypto.randomBytes(16).toString('hex');
     const passwordHash = crypto.createHash('sha256').update(salt + ':' + password).digest('hex');
-    const userDoc = { name: name || '', email, passwordHash, salt, provider: 'email', cart: [], purchases: [], createdAt: new Date(), updatedAt: new Date() };
+    const userDoc = { name: name || '', email, passwordHash, salt, provider: 'email', verified: true, cart: [], purchases: [], createdAt: new Date(), updatedAt: new Date() };
     const result = await db.collection('users').insertOne(userDoc);
-    res.json({ success: true, userId: result.insertedId.toString(), email });
+    await db.collection('otp_codes').deleteMany({ email, purpose: 'signup' });
+    const token = crypto.createHash('sha256').update(userDoc.email + ':' + Date.now()).digest('hex');
+    res.json({ success: true, token, user: { id: result.insertedId.toString(), name: userDoc.name, email: userDoc.email, provider: 'email' } });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// Reset password using verified OTP token (or old password)
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const { email, verificationToken, oldPassword, newPassword } = req.body;
+    if (!email || !newPassword) return res.status(400).json({ success: false, error: 'Email and new password required' });
+    const user = await db.collection('users').findOne({ email });
+    if (!user) return res.status(404).json({ success: false, error: 'No account found' });
+    let authorized = false;
+    if (verificationToken) {
+      const rec = await db.collection('otp_codes').findOne({ email, purpose: 'reset', verificationToken, verified: true });
+      if (rec && new Date(rec.expiresAt) >= new Date()) authorized = true;
+    } else if (oldPassword) {
+      const expected = crypto.createHash('sha256').update(user.salt + ':' + oldPassword).digest('hex');
+      if (expected === user.passwordHash) authorized = true;
+    }
+    if (!authorized) return res.status(401).json({ success: false, error: 'Verification failed. Provide a valid OTP or your old password.' });
+    const newSalt = crypto.randomBytes(16).toString('hex');
+    const newHash = crypto.createHash('sha256').update(newSalt + ':' + newPassword).digest('hex');
+    await db.collection('users').updateOne({ email }, { $set: { passwordHash: newHash, salt: newSalt, updatedAt: new Date() } });
+    await db.collection('otp_codes').deleteMany({ email, purpose: 'reset' });
+    res.json({ success: true, message: 'Password reset successfully' });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
