@@ -1,103 +1,278 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
-import LoadingOverlay from '../components/LoadingOverlay';
+import { showToast } from '../lib/api.js';
+import LoadingOverlay from '../components/LoadingOverlay.jsx';
+import './Home.css';
 
 const API_BASE = window.MT_API_BASE || 'https://mt-servid.onrender.com';
 
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const heroRef = useRef(null);
-  const navigate = useNavigate();
   const { addItem } = useCart();
+  const navigate = useNavigate();
 
   useEffect(() => {
     fetch(API_BASE + '/api/products')
       .then((r) => r.json())
       .then((data) => {
-        if (data.success && data.products && data.products.length > 0) {
+        if (data && data.success && Array.isArray(data.products)) {
           setProducts(data.products);
+        } else {
+          setProducts([]);
         }
       })
       .catch(() => setProducts([]))
       .finally(() => setLoading(false));
   }, []);
 
-  const handleMouseMove = (e) => {
-    const cards = document.querySelectorAll('.floating-card');
-    const { clientX, clientY } = e;
-    cards.forEach((card, index) => {
-      const rect = card.getBoundingClientRect();
-      const x = (clientX - rect.left - rect.width / 2) / 20;
-      const y = (clientY - rect.top - rect.height / 2) / 20;
-      card.style.transform = `translate(${x}px, ${y}px) rotateY(${x / 2}deg) rotateX(${-y / 2}deg)`;
-    });
-  };
-
   return (
-    <>
-      {/* Loading Overlay shown during initial fetch */}
-      <LoadingOverlay show={loading} loaderType="counter" onComplete={() => setLoading(false)} />
+    <main className="mt-home">
+      <LoadingOverlay show={loading} onComplete={() => setLoading(false)} />
 
-      <div onMouseMove={handleMouseMove}>
-        <section className="hero">
-          <div className="container">
-            <div className="hero-grid">
-              <div className="hero-content">
-                <span className="hero-badge">New Drop • AI Prompt Library v2</span>
-                <h1>Think. Create.<br /><span className="accent">Grow.</span></h1>
-                <p>Digital products, creative resources, templates, eBooks and AI tools built for makers, students and founders.</p>
-                <div className="hero-actions">
-                  <Link to="/explore" className="btn btn--gold btn--lg">Explore Products</Link>
-                  <Link to="/explore?cat=free" className="btn btn--outline btn--lg">Free Resources</Link>
+      {/* HERO SECTION */}
+      <section className="mt-hero">
+        <div className="mt-hero-glow glow-one" aria-hidden="true" />
+        <div className="mt-hero-glow glow-two" aria-hidden="true" />
+
+        <div className="mt-hero-inner">
+          <div className="mt-hero-content">
+            <div className="mt-eyebrow">
+              <span className="live-dot" />
+              YOUR DIGITAL CREATIVE DESTINATION
+            </div>
+
+            <h1>
+              Think bigger.
+              <br />
+              <span className="gradient-text">Create better.</span>
+              <br />
+              Grow further.
+            </h1>
+
+            <p className="mt-hero-description">
+              Digital products, creative resources, eBooks and AI-powered tools
+              built for makers, students and ambitious creators.
+            </p>
+
+            <div className="mt-hero-actions">
+              <Link to="/explore" className="mt-btn-primary">
+                Explore Products <span>↗</span>
+              </Link>
+              <Link to="/explore?cat=free" className="mt-btn-secondary">
+                Free Resources <span>→</span>
+              </Link>
+            </div>
+
+            <div className="mt-trust-line">
+              <span>✦ Learn smarter</span>
+              <span>✦ Create freely</span>
+              <span>✦ Grow confidently</span>
+            </div>
+          </div>
+
+          {/* RIGHT SIDE VISUAL */}
+          <div className="mt-hero-visual">
+            <div className="mt-orbit orbit-one" aria-hidden="true" />
+            <div className="mt-orbit orbit-two" aria-hidden="true" />
+
+            <div className="mt-main-preview">
+              <div className="preview-topbar">
+                <div className="preview-brand">
+                  <span className="brand-icon">✦</span>
+                  MY Thought
+                </div>
+                <span className="preview-live">● LIVE</span>
+              </div>
+
+              <div className="preview-content">
+                <span className="preview-label">THE CREATOR SPACE</span>
+                <h2>
+                  Turn your
+                  <br />
+                  <span>ideas into reality.</span>
+                </h2>
+                <p>
+                  Everything you need to learn, design, create and grow.
+                </p>
+
+                <div className="preview-stats">
+                  <div>
+                    <strong>01</strong>
+                    <small>Learn</small>
+                  </div>
+                  <div>
+                    <strong>02</strong>
+                    <small>Create</small>
+                  </div>
+                  <div>
+                    <strong>03</strong>
+                    <small>Grow</small>
+                  </div>
+                </div>
+
+                <div className="preview-progress">
+                  <span />
                 </div>
               </div>
-              <div className="hero-visual">
-                <div className="floating-card floating-card--1">
-                  <img src="/logo.jpg" alt="MYThought" style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover' }} />
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Mobile Ready</div>
-                </div>
-                <div className="floating-card floating-card--2">
-                  <img src="/logo.jpg" alt="MYThought" style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover' }} />
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Secure Payments</div>
-                </div>
-                <div className="floating-card floating-card--3">
-                  <img src="/logo.jpg" alt="MYThought" style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover' }} />
-                  <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Instant Delivery</div>
-                </div>
+            </div>
+
+            <div className="mt-floating-card floating-top">
+              <span className="floating-icon purple-icon">✧</span>
+              <div>
+                <strong>AI Powered</strong>
+                <small>Ideas without limits</small>
               </div>
             </div>
-          </div>
-        </section>
 
-        <section className="section compact">
-          <div className="container">
-            <div className="section-header center">
-              <h2 className="section-title">Shop by <span className="gold">Category</span></h2>
-              <p className="section-subtitle">Find exactly what you need — from AI tools to design templates.</p>
+            <div className="mt-floating-card floating-bottom">
+              <span className="floating-icon gold-icon">✦</span>
+              <div>
+                <strong>Creative Resources</strong>
+                <small>Made for your next idea</small>
+              </div>
             </div>
-            <div className="categories-grid">
-              <Link to="/explore?cat=ai" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="AI Tools" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>AI Tools</h3><span className="cat-count">12 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=design" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="Design" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>Design</h3><span className="cat-count">8 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=templates" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="Templates" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>Templates</h3><span className="cat-count">15 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=ebooks" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="eBooks" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>eBooks</h3><span className="cat-count">6 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=business" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="Business" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>Business</h3><span className="cat-count">4 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=free" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="Free Resources" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>Free Resources</h3><span className="cat-count">10 products</span><span className="cat-arrow">→</span></Link>
-            </div>
-          </div>
-        </section>
 
-        <section className="section">
-          <div className="container">
-            <div className="section-header center">
-              <h2 className="section-title">Featured <span className="gold">Products</span></h2>
-              <p className="section-subtitle">Handpicked digital products to help you learn, create and grow.</p>
+            <div className="mt-decoration decoration-one" aria-hidden="true">✧</div>
+            <div className="mt-decoration decoration-two" aria-hidden="true">✦</div>
+          </div>
+        </div>
+      </section>
+
+      {/* CATEGORIES */}
+      <section className="mt-categories">
+        <div className="mt-section-heading">
+          <div>
+            <span className="mt-section-label">DISCOVER MY THOUGHT</span>
+            <h2>
+              Everything you need. <span>One place.</span>
+            </h2>
+            <p>Explore resources designed to help you move forward.</p>
+          </div>
+          <Link to="/explore" className="mt-text-link">
+            View everything →
+          </Link>
+        </div>
+
+        <div className="mt-category-grid">
+          <Link to="/explore" className="mt-category-card">
+            <span className="category-icon">📚</span>
+            <h3>Digital Products</h3>
+            <p>Guides, eBooks and valuable learning resources.</p>
+            <span className="category-arrow">↗</span>
+          </Link>
+
+          <Link to="/explore?cat=ai" className="mt-category-card purple-card">
+            <span className="category-icon">✧</span>
+            <h3>AI Tools</h3>
+            <p>Smart tools to make your work easier.</p>
+            <span className="category-arrow">↗</span>
+          </Link>
+
+          <Link to="/explore?cat=templates" className="mt-category-card cyan-card">
+            <span className="category-icon">▧</span>
+            <h3>Templates</h3>
+            <p>Creative designs ready for your ideas.</p>
+            <span className="category-arrow">↗</span>
+          </Link>
+
+          <Link to="/explore?cat=free" className="mt-category-card green-card">
+            <span className="category-icon">♧</span>
+            <h3>Free Resources</h3>
+            <p>Discover useful resources without a price tag.</p>
+            <span className="category-arrow">↗</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* FEATURED PRODUCTS (loaded live from API, no hardcoded placeholders) */}
+      {products.length > 0 && (
+        <section className="mt-featured">
+          <div className="mt-section-heading">
+            <div>
+              <span className="mt-section-label">LIVE CATALOG</span>
+              <h2>
+                Featured <span>products.</span>
+              </h2>
+              <p>Discover something useful for your next project.</p>
             </div>
+            <Link to="/explore" className="mt-text-link">
+              Explore all →
+            </Link>
+          </div>
+
+          <div className="products-grid">
+            {products.map((p) => (
+              <div key={p._id} className="product-card">
+                <Link to={`/product?id=${p._id}`} className="product-thumb">
+                  {p.image ? (
+                    <img src={p.image} alt={p.name} />
+                  ) : (
+                    <img src="/logo.jpg" alt={p.name} />
+                  )}
+                  {p.badge && (
+                    <span className={`product-badge ${(p.badge || '').toLowerCase()}`}>
+                      {p.badge}
+                    </span>
+                  )}
+                </Link>
+                <div className="product-body">
+                  <div className="product-cat">{p.category || 'Digital'}</div>
+                  <Link to={`/product?id=${p._id}`} className="product-title">
+                    {p.name}
+                  </Link>
+                  <p className="product-desc">
+                    {(p.description || '').slice(0, 100)}
+                    {(p.description || '').length > 100 ? '...' : ''}
+                  </p>
+                  <div className="product-footer">
+                    <div className="price">₹{p.totalPayable ?? p.price ?? 0}</div>
+                    <div className="product-btns">
+                      <button
+                        className="btn btn--gold btn--sm"
+                        onClick={() => {
+                          addItem(p);
+                          showToast(p.name + ' added ✓');
+                        }}
+                      >
+                        Add
+                      </button>
+                      <button
+                        className="btn btn--outline btn--sm"
+                        onClick={() => {
+                          addItem(p);
+                          navigate('/checkout');
+                        }}
+                      >
+                        Buy
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
-      </div>
-    </>
+      )}
+
+      {/* BOTTOM CTA */}
+      <section className="mt-cta">
+        <div className="cta-glow" aria-hidden="true" />
+        <span className="mt-section-label">YOUR NEXT IDEA STARTS HERE</span>
+        <h2>
+          Make your next move
+          <br />
+          <span>count.</span>
+        </h2>
+        <p>
+          Explore new possibilities with digital products, creative resources
+          and smarter tools.
+        </p>
+        <Link to="/explore" className="mt-btn-primary">
+          Start Exploring <span>↗</span>
+        </Link>
+      </section>
+    </main>
   );
 }

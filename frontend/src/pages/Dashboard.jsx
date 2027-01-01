@@ -29,33 +29,6 @@ export default function Dashboard() {
   return (
     <section className="section">
       <div className="container">
-        <nav className="navbar">
-          <div className="navbar-brand">
-            <Link to="/" style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--gold)' }}>
-              <span style={{ color: 'var(--gold)' }}>MY</span>Thought
-            </Link>
-          </div>
-          <div className="navbar-nav">
-            <Link to="/explore" className="nav-item">Explore</Link>
-            <Link to="/cart" className="nav-item">
-              Cart
-              {items && items.length > 0 && (
-                <span className="nav-badge">{items.length}</span>
-              )}
-            </Link>
-            <Link to="/dashboard" className="nav-item">
-              <span className="nav-user">
-                {user?.email?.split('@')[0] || 'User'}
-              </span>
-            </Link>
-          </div>
-          <div className="navbar-actions">
-            <button className="btn btn--outline btn--sm" onClick={handleLogout}>
-              Sign Out
-            </button>
-          </div>
-        </nav>
-
         <div className="dashboard">
           {/* User Welcome Section */}
           <div className="user-welcome">
@@ -116,7 +89,7 @@ export default function Dashboard() {
                   <div className="order-card" key={o.orderId}>
                     <div className="order-header">
                       <div className="order-id">Order #{o.orderId}</div>
-                      <div className="order-status {o.status === 'completed' || o.status === 'paid' ? 'status-completed' : 'status-pending'}">
+                      <div className={`order-status ${o.status === 'completed' || o.status === 'paid' ? 'status-completed' : 'status-pending'}`}>
                         {o.status}
                       </div>
                     </div>
@@ -124,7 +97,7 @@ export default function Dashboard() {
                       <div className="order-date">{o.createdAt ? new Date(o.createdAt).toLocaleDateString() : ''}</div>
                       <div className="order-products">
                         {(o.items || []).slice(0, 3).map((i, idx) => (
-                          <div className="product-preview">
+                          <div className="product-preview" key={idx}>
                             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{i.name || 'Product'}</span>
                             <span style={{ fontSize: '0.75rem', marginLeft: 4, color: 'var(--text-muted)' }}>×{i.qty || 1}</span>
                           </div>

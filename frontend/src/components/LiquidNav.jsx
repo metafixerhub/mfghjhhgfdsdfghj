@@ -84,18 +84,6 @@ export default function LiquidNav() {
             className="nav-links liquid-nav"
             ref={navRef}
             onMouseMove={handleMouseMove}
-            style={{
-              position: 'relative',
-              display: 'flex',
-              gap: '4px',
-              background: 'rgba(25, 23, 19, 0.55)',
-              backdropFilter: 'blur(18px)',
-              WebkitBackdropFilter: 'blur(18px)',
-              padding: '6px 12px',
-              borderRadius: '99px',
-              border: '1px solid rgba(255,255,255,0.06)',
-              overflow: 'hidden'
-            }}
           >
             {/* Static water surface layer (200-unit repeating path) */}
             <svg
@@ -211,7 +199,7 @@ export default function LiquidNav() {
             </ul>
           </nav>
 
-          <div className="nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="nav-actions">
             {user ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <span style={{ color: '#F8FAFC', fontWeight: 600, fontSize: '0.85rem' }}>{user.email ? user.email.split('@')[0] : user.name}</span>
@@ -225,7 +213,7 @@ export default function LiquidNav() {
             )}
           </div>
 
-          <div className="mobile-nav" style={{ display: 'none' }}>
+          <div className="mobile-nav">
             <button className="hamburger" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.5rem', cursor: 'pointer' }}>
               ☰
             </button>
