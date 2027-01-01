@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -7,26 +7,52 @@ import { API, showToast } from '../lib/api';
 export default function Checkout() {
   const { user } = useAuth();
   const { items, clearCart, total } = useCart();
-  const [form, setForm] = useState({ name: user?.email ? '' : '', email: user?.email || '', phone: '', address: '', city: '', state: '', zip: '', country: 'India' });
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ name: user?.name || '', email: user?.email || '', phone: '', address: '', city: '', state: '', zip: '', country: 'India' });
   const [processing, setProcessing] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      navigate('/login', { state: { from: '/checkout' } });
+    }
+  }, [user, navigate]);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!items.length) { showToast('Cart is empty', 'danger'); return; }
+    if (!user) { navigate('/login'); return; }
     setProcessing(true);
     try {
       const orderPayload = {
-        userId: user?.id || 'guest',
-        userName: form.name || 'Guest',
-        userEmail: form.email,
+        userId: user.id || 'guest',
+        userName: form.name || user.name || 'Guest',
+        userEmail: form.email || user.email,
         totalAmount: total,
         paymentMethod: 'upi',
         items: items.map(i => ({ name: i.name, price: i.price, qty: i.qty })),
       };
       const order = await API.createOrder(orderPayload);
       showToast('Order created: ' + order.orderId);
+      // Initiate UPI payment
+      try {
+        const payment = await API.initiatePayment({
+          orderId: order.orderId,
+          amount: total,
+          customerEmail: form.email || user.email,
+          customerName: form.name || user.name,
+          returnUrl: window.location.origin + '/ordersuccess?orderId=' + encodeURIComponent(order.orderId),
+        });
+        if (payment.paymentUrl) {
+          clearCart();
+          window.location.href = payment.paymentUrl;
+          return;
+        }
+      } catch (payErr) {
+        console.warn('Payment initiation failed:', payErr.message);
+      }
+      // Fallback: mark as pending and go to success
       clearCart();
       window.location.href = '/ordersuccess?orderId=' + encodeURIComponent(order.orderId);
     } catch (err) {
@@ -35,6 +61,8 @@ export default function Checkout() {
       setProcessing(false);
     }
   };
+
+  if (!user) return null;
 
   return (
     <section className="section">

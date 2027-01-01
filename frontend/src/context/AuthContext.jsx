@@ -2,10 +2,11 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 
 const AuthContext = createContext(null);
 
-const API_BASE = (window.MT_API_BASE || (location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'http://localhost:3000' : 'https://mymm-apis.onrender.com')).replace(/\/$/, '');
+const API_BASE = (window.MT_API_BASE || (location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? 'http://localhost:3000' : 'https://mt-servid.onrender.com')).replace(/\/$/, '');
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -13,6 +14,7 @@ export function AuthProvider({ children }) {
     const storedUser = localStorage.getItem('mt_user_data');
     if (stored && storedUser) {
       try {
+        setToken(stored);
         setUser(JSON.parse(storedUser));
       } catch (_) {}
     }
@@ -29,6 +31,7 @@ export function AuthProvider({ children }) {
     if (!data.success) throw new Error(data.error || 'Login failed');
     localStorage.setItem('mt_user_token', data.token);
     localStorage.setItem('mt_user_data', JSON.stringify(data.user));
+    setToken(data.token);
     setUser(data.user);
     return data;
   }
@@ -85,6 +88,7 @@ export function AuthProvider({ children }) {
     if (!data.success) throw new Error(data.error || 'Google login failed');
     localStorage.setItem('mt_user_token', data.token);
     localStorage.setItem('mt_user_data', JSON.stringify(data.user));
+    setToken(data.token);
     setUser(data.user);
     return data;
   }
@@ -92,11 +96,12 @@ export function AuthProvider({ children }) {
   async function signOut() {
     localStorage.removeItem('mt_user_token');
     localStorage.removeItem('mt_user_data');
+    setToken(null);
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, signIn, signUp, signInWithGoogle, handleGoogleCallback, signOut }}>
+    <AuthContext.Provider value={{ user, token, loading, signIn, signUp, signInWithGoogle, handleGoogleCallback, signOut }}>
       {children}
     </AuthContext.Provider>
   );
