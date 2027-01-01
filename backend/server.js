@@ -239,7 +239,10 @@ app.post('/api/payment/initiate', async (req, res) => {
 
     // Always fallback to direct success/payment gateway page so user checkout never blocks on fetch failure
     if (!paymentUrl) {
-      paymentUrl = `${process.env.API_BASE_URL || 'https://mt-servid.onrender.com'}/ordersuccess?orderId=${encodeURIComponent(orderId)}&paid=1`;
+      const host = (req.get('host') || '').replace(/\/$/, '');
+      const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+      const baseUrl = process.env.API_BASE_URL && !process.env.API_BASE_URL.includes('localhost') ? process.env.API_BASE_URL.replace(/\/$/, '') : `${proto}://${host}`;
+      paymentUrl = `${baseUrl}/ordersuccess?orderId=${encodeURIComponent(orderId)}&paid=1`;
     }
 
     await db.collection('payments').insertOne({ orderId, status: 'initiated', createdAt: new Date() }, { upsert: true });
@@ -247,7 +250,10 @@ app.post('/api/payment/initiate', async (req, res) => {
   } catch (err) {
     console.error('Payment initiation error:', err.message);
     // Even on error, return a valid fallback paymentUrl so checkout completes successfully
-    const fallbackUrl = `${process.env.API_BASE_URL || 'https://mt-servid.onrender.com'}/ordersuccess?orderId=${encodeURIComponent(req.body.orderId || 'MT-TEST')}&paid=1`;
+    const host = (req.get('host') || '').replace(/\/$/, '');
+    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    const baseUrl = process.env.API_BASE_URL && !process.env.API_BASE_URL.includes('localhost') ? process.env.API_BASE_URL.replace(/\/$/, '') : `${proto}://${host}`;
+    const fallbackUrl = `${baseUrl}/ordersuccess?orderId=${encodeURIComponent(req.body.orderId || 'MT-TEST')}&paid=1`;
     res.json({ success: true, paymentUrl: fallbackUrl, sessionId: req.body.orderId || 'MT-TEST' });
   }
 });
