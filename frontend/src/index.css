@@ -206,7 +206,57 @@ button:focus, a:focus, input:focus {
 .btn--lg { padding: 14px 28px; font-size: 16px; }
 .btn--full { width: 100%; }
 
-/* ─── Card ─── */
+/* ─── Progress Button ─── */
+.progress-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-block;
+  padding: 12px 22px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  transition: var(--transition-base);
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  border: none;
+  background: transparent;
+  color: inherit;
+}
+.progress-btn-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  height: 100%;
+  background: rgba(250, 204, 21, 0.35);
+  transition: width 0.2s ease;
+  z-index: 0;
+  pointer-events: none;
+}
+.progress-btn-label {
+  position: relative;
+  z-index: 1;
+}
+.progress-btn:disabled {
+  opacity: 0.85;
+  cursor: wait;
+}
+/* inherit gold styling when used as btn--gold */
+.progress-btn.btn--gold,
+button.progress-btn.btn--gold {
+  background: var(--brand-gold);
+  color: #111827;
+}
+.progress-btn.btn--outline,
+button.progress-btn.btn--outline {
+  background: transparent;
+  border: 2px solid var(--border-color);
+  color: var(--text-primary);
+}
+.progress-btn.btn--full { width: 100%; }
+.progress-btn.btn--lg { padding: 14px 28px; font-size: 16px; }
+.progress-btn.btn--sm { padding: 8px 14px; font-size: 13px; }
 .card {
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);

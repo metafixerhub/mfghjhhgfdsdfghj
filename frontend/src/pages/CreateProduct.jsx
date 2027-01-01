@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { API, showToast } from '../lib/api';
+import ProgressButton from '../components/ProgressButton.jsx';
 
 const PRODUCT_TYPES = ['E-books', 'AI Tools', 'Design', 'Templates', 'Business', 'Free Resources', 'Other'];
 
@@ -126,7 +127,7 @@ export default function CreateProduct() {
             </div>
 
             <div style={{ display: 'flex', gap: 12 }}>
-              <button type="submit" className="btn btn--gold btn--lg" disabled={saving}>{saving ? 'Saving...' : 'Save Product'}</button>
+              <ProgressButton type="submit" className="btn btn--gold btn--lg btn--full" loading={saving} loadingText="Saving...">Save Product</ProgressButton>
               <button type="button" className="btn btn--outline btn--lg" onClick={() => { set('qaStatus', 'submitted'); set('published', false); }}>Submit for Testing</button>
             </div>
           </form>
