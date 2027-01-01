@@ -46,4 +46,3 @@ export default function Explore() {
     </section>
   );
 }
-(no newline at end of file)
