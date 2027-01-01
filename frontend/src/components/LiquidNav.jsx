@@ -117,7 +117,7 @@ export default function LiquidNav() {
         top: 0,
         right: menuOpen ? 0 : '-100%',
         width: '300px',
-        max-width: '85vw',
+        maxWidth: '85vw',
         height: '100vh',
         background: 'rgba(11, 16, 32, 0.95)',
         backdropFilter: 'blur(24px)',
