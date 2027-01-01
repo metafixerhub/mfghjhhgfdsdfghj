@@ -24,6 +24,14 @@ import Customers from './pages/Customers.jsx';
 import Categories from './pages/Categories.jsx';
 import Search from './pages/Search.jsx';
 import AdminOrders from './pages/AdminOrders.jsx';
+import Contact from './pages/Contact.jsx';
+import FAQ from './pages/FAQ.jsx';
+import Refund from './pages/Refund.jsx';
+import Privacy from './pages/Privacy.jsx';
+import Terms from './pages/Terms.jsx';
+import About from './pages/About.jsx';
+import Help from './pages/Help.jsx';
+import Free from './pages/Free.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 
@@ -69,6 +77,14 @@ export default function App() {
             <Route path="/admin/customers" element={<Customers />} />
             <Route path="/admin/categories" element={<Categories />} />
             <Route path="/admin/orders" element={<AdminOrders />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/faq" element={<FAQ />} />
+            <Route path="/refund" element={<Refund />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/help" element={<Help />} />
+            <Route path="/free" element={<Free />} />
             <Route path="/auth/google/callback" element={<GoogleCallback />} />
           </Routes>
         </main>
