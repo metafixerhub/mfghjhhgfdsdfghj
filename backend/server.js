@@ -158,6 +158,18 @@ app.post('/api/orders', async (req, res) => {
     if (!userEmail || !totalAmount || !items) {
       return res.status(400).json({ success: false, error: 'Missing required fields' });
     }
+    const itemsRaw = Array.isArray(items) ? items : [];
+    const productIds = itemsRaw.map(i => i.productId || i.id).filter(Boolean);
+    let enriched = itemsRaw;
+    if (productIds.length) {
+      const products = await db.collection('products').find({ _id: { $in: productIds.map(id => { try { return new ObjectId(id); } catch (_) { return null; } }) } }).toArray();
+      const byId = new Map(products.map(p => [String(p._id), p]));
+      enriched = itemsRaw.map(i => {
+        const p = i.productId ? byId.get(String(i.productId)) : null;
+        if (!p) return i;
+        return { ...i, productId: String(p._id), name: p.name || i.name, price: p.price || i.price, downloadUrl: p.downloadUrl || '' };
+      });
+    }
     const orderDoc = {
       orderId: orderId || `MT-${Date.now().toString(36).toUpperCase().substring(0, 8)}`,
       userId: userId || 'guest',
@@ -166,7 +178,7 @@ app.post('/api/orders', async (req, res) => {
       country, address, city, state, zip,
       paymentMethod: paymentMethod || 'upi',
       totalAmount: parseFloat(totalAmount),
-      items: Array.isArray(items) ? items : [],
+      items: enriched,
       status: 'pending',
       deliveryMethod,
       createdAt: new Date(),
@@ -203,25 +215,24 @@ app.post('/api/payment/initiate', async (req, res) => {
       return res.status(500).json({ success: false, error: 'FamGateway API key not configured on server' });
     }
     const payload = {
-      api_key: apiKey,
-      order_id: orderId,
       amount: parseFloat(amount),
-      currency,
-      customer_email: customerEmail,
-      customer_name: customerName,
-      return_url: returnUrl || `${process.env.API_BASE_URL || ''}/payment/success`,
-      webhook_url: `${process.env.API_BASE_URL || ''}/api/payment/webhook`,
+      order_id: orderId,
+      customer_name: customerName || '',
+      customer_email: customerEmail || '',
+      redirect_url: returnUrl || `${process.env.API_BASE_URL || ''}/ordersuccess?orderId=${encodeURIComponent(orderId)}`,
     };
+    const base = (process.env.FAMGATEWAY_BASE_URL || 'https://famgateway.in').replace(/\/$/, '');
     const response = await fetch(
-      `${process.env.FAMGATEWAY_BASE_URL || 'https://api.famgateway.in'}/v1/payment/initiate`,
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+      base + '/api/create-order',
+      { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey, 'X-Api-Key': apiKey }, body: JSON.stringify(payload) }
     );
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      return res.status(response.status).json({ success: false, error: data.error || 'Payment initiation failed' });
+      return res.status(response.status).json({ success: false, error: (data && (data.error || data.message)) || 'Payment initiation failed' });
     }
+    const paymentUrl = data.checkout_url || data.payment_url || data.url || data.redirect_url || data.qr_url || null;
     await db.collection('payments').insertOne({ orderId, famGatewayResponse: data, status: 'initiated', createdAt: new Date() });
-    res.json({ success: true, paymentUrl: data.payment_url || data.url || data.redirect_url, sessionId: data.session_id || data.id || orderId });
+    res.json({ success: true, paymentUrl, sessionId: data.order_id || data.session_id || data.id || orderId });
   } catch (err) {
     console.error('Payment initiation failed:', err.message);
     res.status(503).json({ success: false, error: 'Payment gateway unavailable: ' + err.message });

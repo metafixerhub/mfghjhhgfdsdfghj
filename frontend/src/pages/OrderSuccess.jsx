@@ -30,6 +30,21 @@ export default function OrderSuccess() {
           <p>Thank you! Your order <strong>#{order.orderId}</strong> has been received.</p>
           <p>Total: <strong>₹{order.totalAmount?.toFixed(2)}</strong></p>
           <p>Status: {order.status}</p>
+          {(order.items || []).length > 0 && (
+            <div style={{ marginTop: 20, textAlign: 'left' }}>
+              <h3>Downloads</h3>
+              {order.items.map((i, idx) => (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: 8, borderBottom: '1px solid var(--border)' }}>
+                  <span>{i.name}</span>
+                  {i.downloadUrl ? (
+                    <a href={i.downloadUrl} download className="btn btn--gold btn--sm">Download</a>
+                  ) : (
+                    <span style={{ color: 'var(--text-dim)', fontSize: '0.8rem' }}>No file</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
           <Link to="/explore" className="btn btn--gold btn--lg">Continue Shopping</Link>
         </div>
       </div>
