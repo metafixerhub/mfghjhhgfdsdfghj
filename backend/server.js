@@ -122,6 +122,8 @@ async function sendOtpEmail(email, otp, purpose) {
       <p style="color:#75839B;font-size:12px;margin:18px 0 0;">This code expires in 10 minutes. Never share it with anyone.</p>
     </div>`;
 
+  let lastError = null;
+
   // 1) Prefer Resend (HTTP) — works on Render free tier
   if (RESEND_API_KEY) {
     try {
@@ -133,8 +135,9 @@ async function sendOtpEmail(email, otp, purpose) {
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data && data.message ? data.message : ('Resend HTTP ' + resp.status));
       console.log('✅ OTP email sent via Resend to', email);
-      return { sent: true, provider: 'resend' };
+      return { sent: true, provider: 'resend', id: data && data.id };
     } catch (err) {
+      lastError = err.message;
       console.error('❌ Resend send failed:', err.message);
       // fall through to SMTP / dev
     }
@@ -147,6 +150,7 @@ async function sendOtpEmail(email, otp, purpose) {
       console.log('✅ OTP email sent via SMTP to', email);
       return { sent: true, provider: 'smtp' };
     } catch (err) {
+      lastError = err.message;
       console.error('❌ SMTP send failed:', err.message);
       // fall through to dev
     }
@@ -154,7 +158,7 @@ async function sendOtpEmail(email, otp, purpose) {
 
   // 3) Dev fallback
   console.log(`[OTP-DEV] ${purpose} OTP for ${email}: ${otp}`);
-  return { dev: true };
+  return { dev: true, sent: false, error: lastError };
 }
 
 // ---------------------------------------------------------------
@@ -427,6 +431,34 @@ app.post('/api/payment/webhook', async (req, res) => {
 });
 
 // ---------------------------------------------------------------
+// Resend email delivery webhook
+// ---------------------------------------------------------------
+app.post('/api/webhooks/resend', async (req, res) => {
+  try {
+    const event = req.body || {};
+    const type = event.type || 'unknown';
+    const data = event.data || {};
+    const emailId = data.email_id || data.id || null;
+    const to = Array.isArray(data.to) ? data.to : (data.to ? [data.to] : []);
+    if (db) {
+      await db.collection('email_events').insertOne({
+        type,
+        emailId,
+        to,
+        subject: data.subject || '',
+        createdAt: new Date(),
+        payload: event,
+      });
+    }
+    console.log(`📨 Resend webhook: ${type}`, to.join(', '), emailId || '');
+    res.json({ received: true });
+  } catch (err) {
+    console.error('Resend webhook error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------
 // Email OTP verification (signup + reset password)
 // ---------------------------------------------------------------
 const OTP_EXPIRY_MS = 10 * 60 * 1000;
@@ -462,8 +494,11 @@ app.post('/api/auth/send-otp', async (req, res) => {
       createdAt: new Date(now),
       attempts: 0,
     });
-    await sendOtpEmail(email, otp, p);
-    res.json({ success: true, message: 'OTP sent to ' + email });
+    const mailResult = await sendOtpEmail(email, otp, p);
+    if (mailResult && mailResult.dev && mailResult.error) {
+      return res.status(502).json({ success: false, error: 'Failed to deliver OTP email: ' + mailResult.error });
+    }
+    res.json({ success: true, message: 'OTP sent to ' + email, provider: mailResult && mailResult.provider });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
