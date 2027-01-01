@@ -275,10 +275,46 @@ app.post('/api/orders', async (req, res) => {
   }
 });
 
+// Enrich order items that don't carry downloadUrl/sampleUrl by looking up the product.
+// This repairs OLD orders created before product files were stored on the item.
+async function enrichOrderItems(order) {
+  if (!order || !Array.isArray(order.items)) return order;
+  const ids = order.items.map(i => i.productId).filter(Boolean);
+  const names = order.items.map(i => i.name).filter(Boolean);
+  if (ids.length === 0 && names.length === 0) return order;
+  const products = await db.collection('products').find({
+    $or: [
+      { _id: { $in: ids.filter(x => String(x).length === 24).map(x => { try { return new ObjectId(x); } catch (_) { return null; } }).filter(Boolean) } },
+      { productId: { $in: ids } },
+      { slug: { $in: ids } },
+      { name: { $in: names } },
+    ],
+  }).toArray();
+  const byId = new Map();
+  for (const p of products) {
+    byId.set(String(p._id), p);
+    if (p.productId) byId.set(p.productId, p);
+    if (p.slug) byId.set(p.slug, p);
+  }
+  order.items = order.items.map(i => {
+    if (i.downloadUrl && i.sampleUrl) return i;
+    const p = byId.get(String(i.productId)) || byId.get(i.name);
+    if (!p) return i;
+    return {
+      ...i,
+      productId: i.productId || String(p._id),
+      downloadUrl: i.downloadUrl || p.downloadUrl || '',
+      sampleUrl: i.sampleUrl || p.sampleUrl || '',
+    };
+  });
+  return order;
+}
+
 app.get('/api/orders/:orderId', async (req, res) => {
   try {
     const order = await db.collection('orders').findOne({ orderId: req.params.orderId });
     if (!order) return res.status(404).json({ success: false, error: 'Order not found' });
+    await enrichOrderItems(order);
     res.json({ success: true, order });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
@@ -1074,6 +1110,7 @@ app.get('/api/users/:userId/orders', async (req, res) => {
     const user = await db.collection('users').findOne({ _id: new ObjectId(req.params.userId) });
     if (!user) return res.status(404).json({ success: false, error: 'User not found' });
     const orders = await db.collection('orders').find({ userEmail: user.email }).sort({ createdAt: -1 }).toArray();
+    await Promise.all(orders.map(o => enrichOrderItems(o)));
     res.json({ success: true, orders });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
