@@ -6,6 +6,7 @@ import { showToast } from '../lib/api';
 
 export default function Cart() {
   const { items, removeItem, updateQty, clearCart, total, count } = useCart();
+  const cartTotal = typeof total === 'function' ? total() : (total || 0);
 
   return (
     <section className="section">
@@ -22,7 +23,9 @@ export default function Cart() {
             <div className="cart-list">
               {items.map(i => (
                 <div className="cart-item" key={i.id}>
-                  <div style={{ width: 80, height: 80, background: 'var(--bg-elev)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem' }}>📦</div>
+                  <div style={{ width: 80, height: 80, background: 'var(--bg-elev)', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem' }}>
+                    <img src="/logo.jpg" alt={i.name} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} />
+                  </div>
                   <div>
                     <h4>{i.name}</h4>
                     <div className="meta">Category: {i.category || 'Product'}</div>
@@ -33,7 +36,7 @@ export default function Cart() {
                     <button onClick={() => updateQty(i.id, i.qty + 1)}>+</button>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--gold)' }}>₹{(i.price * i.qty).toFixed(2)}</div>
+                    <div style={{ fontWeight: 700, color: 'var(--accent)' }}>₹{(i.price * i.qty).toFixed(2)}</div>
                     <button className="btn btn--danger" onClick={() => removeItem(i.id)} style={{ marginTop: 8 }}>Remove</button>
                   </div>
                 </div>
@@ -42,9 +45,9 @@ export default function Cart() {
             <div className="mt-40">
               <div className="order-summary">
                 <h3>Summary</h3>
-                <div className="row"><span>Subtotal</span><span>₹{total.toFixed(2)}</span></div>
+                <div className="row"><span>Subtotal</span><span>₹{cartTotal.toFixed(2)}</span></div>
                 <div className="row"><span>Tax</span><span>0%</span></div>
-                <div className="row total"><span>Total</span><span>₹{total.toFixed(2)}</span></div>
+                <div className="row total"><span>Total</span><span>₹{cartTotal.toFixed(2)}</span></div>
                 <Link to="/checkout" className="btn btn--gold btn--full btn--lg mt-40">Proceed to Checkout</Link>
                 <button className="btn btn--outline btn--full mt-20" onClick={clearCart} style={{ marginTop: 12 }}>Clear Cart</button>
               </div>

@@ -8,14 +8,14 @@
 :root {
   /* MYThought Primary Palette */
   --mythought-bg-light: #FFFFFF;
-  --mythought-bg-dark: #0A0A0A;
+  --mythought-bg-dark: #1a1612;
   --mythought-text-light: #000000;
   --mythought-text-dark: #FFFFFF;
   --mythought-accent: #FFC800;
   --mythought-border-light: #E0E0E0;
-  --mythought-border-dark: #333333;
-  --mythought-text-dim: #A0A0A0;
-  --mythought-bg-elev: #1A1A1A;
+  --mythought-border-dark: #3a342c;
+  --mythought-text-dim: #e8e4dc;
+  --mythought-bg-elev: #2a241c;
 
   /* Aliases used in inline styles */
   --bg: var(--mythought-bg-dark);
