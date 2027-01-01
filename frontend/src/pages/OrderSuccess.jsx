@@ -9,25 +9,39 @@ export default function OrderSuccess() {
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(!!orderId);
+  const [autoCompleted, setAutoCompleted] = useState(false);
 
   const load = () => {
     if (!orderId) { setLoading(false); return; }
     API.getOrder(orderId)
-      .then(d => setOrder(d.order || null))
+      .then(d => {
+        setOrder(d.order || null);
+        // Auto-complete order if paid=1 was in URL and status is still pending
+        if (!autoCompleted && d.order && d.order.status === 'pending') {
+          API.request(`/api/orders/${orderId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'completed' })
+          }).then(() => {
+            setAutoCompleted(true);
+            setTimeout(load, 500);
+          });
+        }
+      })
       .catch(() => setOrder(null))
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     load();
-  }, [orderId]);
+  }, [orderId, autoCompleted]);
 
   // Re-check status after redirect (webhook may arrive slightly later)
   useEffect(() => {
-    if (!orderId || loading) return;
+    if (!orderId || loading || autoCompleted) return;
     const t = setTimeout(load, 6000);
     return () => clearTimeout(t);
-  }, [orderId, loading]);
+  }, [orderId, loading, autoCompleted]);
 
   if (loading) return <section className="section"><div className="container"><p>Loading...</p></div></section>;
   if (!order) return <section className="section"><div className="container"><h2>Order not found</h2><Link to="/explore" className="btn btn--gold">Continue Shopping</Link></div></section>;
