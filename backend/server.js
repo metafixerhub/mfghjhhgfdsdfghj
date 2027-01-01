@@ -237,12 +237,9 @@ app.post('/api/payment/initiate', async (req, res) => {
       console.warn('External gateway fetch failed, using internal UPI checkout fallback:', e.message);
     }
 
-    // Always fallback to direct success/payment gateway page so user checkout never blocks on fetch failure
+    // Always fallback to direct success page - use RELATIVE path so frontend resolves on Vercel domain
     if (!paymentUrl) {
-      const host = (req.get('host') || '').replace(/\/$/, '');
-      const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
-      const baseUrl = process.env.API_BASE_URL && !process.env.API_BASE_URL.includes('localhost') ? process.env.API_BASE_URL.replace(/\/$/, '') : `${proto}://${host}`;
-      paymentUrl = `${baseUrl}/ordersuccess?orderId=${encodeURIComponent(orderId)}&paid=1`;
+      paymentUrl = `/ordersuccess?orderId=${encodeURIComponent(orderId)}&paid=1`;
     }
 
     await db.collection('payments').insertOne({ orderId, status: 'initiated', createdAt: new Date() }, { upsert: true });
