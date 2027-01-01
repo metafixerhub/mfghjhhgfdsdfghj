@@ -23,7 +23,7 @@ export function CartProvider({ children }) {
       if (existing) {
         return prev.map((i) => i.id === (product._id || product.id) ? { ...i, qty: i.qty + 1 } : i);
       }
-      return [...prev, { id: product._id || product.id, name: product.name, price: product.price, category: product.category, qty: 1 }];
+      return [...prev, { id: product._id || product.id, name: product.name, price: product.price, category: product.category, qty: 1, productId: product._id || product.id, downloadUrl: product.downloadUrl || '', sampleUrl: product.sampleUrl || '' }];
     });
   }
 

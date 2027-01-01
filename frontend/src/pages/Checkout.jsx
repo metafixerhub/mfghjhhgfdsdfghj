@@ -33,7 +33,7 @@ export default function Checkout() {
         userEmail: form.email || user.email,
         totalAmount: cartTotal,
         paymentMethod: 'upi',
-        items: items.map(i => ({ name: i.name, price: i.price, qty: i.qty })),
+        items: items.map(i => ({ name: i.name, price: i.price, qty: i.qty, productId: i.productId || i.id, downloadUrl: i.downloadUrl || '' })),
       };
       const order = await API.createOrder(orderPayload);
       showToast('Order created: ' + order.orderId);
