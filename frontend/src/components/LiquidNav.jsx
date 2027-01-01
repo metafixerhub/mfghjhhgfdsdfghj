@@ -43,7 +43,7 @@ export default function LiquidNav() {
   return (
     <>
       <header className="site-header liquid-nav-container" style={{
-        background: 'rgba(26, 22, 18, 0.75)',
+        background: 'rgba(11, 16, 32, 0.75)',
         backdropFilter: 'blur(20px)',
         WebkitBackdropFilter: 'blur(20px)',
         borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
@@ -54,7 +54,7 @@ export default function LiquidNav() {
         <div className="container" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', padding: '0 5%' }}>
           <Link to="/" className="logo" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none', color: '#fff', fontWeight: 800, fontSize: '1.2rem' }}>
             <img src="/logo.jpg" alt="MYThought" style={{ width: 34, height: 34, borderRadius: 8, objectFit: 'cover' }} />
-            <span>MY</span><span className="accent" style={{ color: '#FFC800' }}>Thought</span>
+            <span>MY</span><span className="accent" style={{ color: '#FACC15' }}>Thought</span>
           </Link>
 
           {/* Desktop nav with liquid yellow fill & liquid glass effect */}
@@ -66,13 +66,13 @@ export default function LiquidNav() {
                     className={`liquid-nav-item ${activeItem === item.id ? 'active' : ''}`}
                     onClick={() => handleItemClick(item.path)}
                     style={{
-                      background: activeItem === item.id ? '#FFC800' : 'transparent',
-                      color: activeItem === item.id ? '#100F0D' : '#F8F6F0',
+                      background: activeItem === item.id ? '#FACC15' : 'transparent',
+                      color: activeItem === item.id ? '#111827' : '#F8FAFC',
                       border: 'none',
                       padding: '8px 14px',
                       borderRadius: '99px',
                       fontSize: '0.85rem',
-                      fontWeight: 600,
+                      fontWeight: 500,
                       cursor: 'pointer',
                       transition: 'all 0.2s ease',
                       whiteSpace: 'nowrap'
@@ -91,13 +91,13 @@ export default function LiquidNav() {
           <div className="nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {user ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ color: '#F8F6F0', fontWeight: 600, fontSize: '0.85rem' }}>{user.email?.split('@')[0] || user.name}</span>
-                <button onClick={handleSignOut} className="btn btn--outline btn--sm" style={{ borderColor: 'rgba(255,255,255,0.2)', color: '#F8F6F0' }}>Sign Out</button>
+                <span style={{ color: '#F8FAFC', fontWeight: 600, fontSize: '0.85rem' }}>{user.email?.split('@')[0] || user.name}</span>
+                <button onClick={handleSignOut} className="btn btn--outline btn--sm" style={{ borderColor: 'rgba(255,255,255,0.2)', color: '#F8FAFC' }}>Sign Out</button>
               </div>
             ) : (
               <div style={{ display: 'flex', gap: '8px' }}>
-                <Link to="/login" className="btn btn--gold btn--sm" style={{ background: '#FFC800', color: '#100F0D', fontWeight: 700 }}>Sign In</Link>
-                <Link to="/signup" className="btn btn--outline btn--sm" style={{ borderColor: '#FFC800', color: '#FFC800' }}>Sign Up</Link>
+                <Link to="/login" className="btn btn--gold btn--sm" style={{ background: '#FACC15', color: '#111827', fontWeight: 600 }}>Sign In</Link>
+                <Link to="/signup" className="btn btn--outline btn--sm" style={{ borderColor: '#FACC15', color: '#FACC15' }}>Sign Up</Link>
               </div>
             )}
           </div>
@@ -116,33 +116,37 @@ export default function LiquidNav() {
         position: 'fixed',
         top: 0,
         right: menuOpen ? 0 : '-100%',
-        width: '280px',
+        width: '300px',
+        max-width: '85vw',
         height: '100vh',
-        background: 'rgba(20, 18, 15, 0.95)',
+        background: 'rgba(11, 16, 32, 0.95)',
         backdropFilter: 'blur(24px)',
         zIndex: 2000,
-        transition: 'right 0.3s ease',
         padding: '80px 24px 24px',
+        transform: menuOpen ? 'translateX(0)' : 'translateX(100%)',
+        transition: 'transform 0.3s ease',
+        borderLeft: '1px solid rgba(255,255,255,0.1)',
         display: 'flex',
         flexDirection: 'column',
         gap: '16px',
-        borderLeft: '1px solid rgba(255,255,255,0.1)'
+        overflowY: 'auto'
       }}>
         <button onClick={() => setMenuOpen(false)} style={{ position: 'absolute', top: 20, right: 20, background: 'none', border: 'none', color: '#fff', fontSize: '1.5rem', cursor: 'pointer' }}>✕</button>
         {NAV_ITEMS.map((item) => (
-          <Link key={item.id} to={item.path} style={{ color: '#F8F6F0', fontSize: '1.1rem', fontWeight: 600, textDecoration: 'none' }} onClick={() => setMenuOpen(false)}>
+          <Link key={item.id} to={item.path} style={{ color: '#F8FAFC', fontSize: '1.1rem', fontWeight: 500, textDecoration: 'none', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }} onClick={() => setMenuOpen(false)}>
             {item.id === 'cart' ? `Shopping Cart (${cartCount})` : item.label}
           </Link>
         ))}
-        <hr style={{ border: '1px solid rgba(255,255,255,0.1)', margin: '8px 0' }} />
-        {user ? (
-          <button onClick={handleSignOut} style={{ background: '#FFC800', color: '#100F0D', border: 'none', padding: '10px', borderRadius: '8px', fontWeight: 700, cursor: 'pointer' }}>Sign Out</button>
-        ) : (
-          <>
-            <Link to="/login" className="btn btn--gold" style={{ textAlign: 'center', background: '#FFC800', color: '#100F0D', padding: '10px', borderRadius: '8px', fontWeight: 700, textDecoration: 'none' }} onClick={() => setMenuOpen(false)}>Sign In</Link>
-            <Link to="/signup" className="btn btn--outline" style={{ textAlign: 'center', borderColor: '#FFC800', color: '#FFC800', padding: '10px', borderRadius: '8px', fontWeight: 700, textDecoration: 'none' }} onClick={() => setMenuOpen(false)}>Sign Up</Link>
-          </>
-        )}
+        <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {user ? (
+            <button onClick={handleSignOut} style={{ background: '#FACC15', color: '#111827', border: 'none', padding: '10px', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}>Sign Out</button>
+          ) : (
+            <>
+              <Link to="/login" style={{ background: '#FACC15', color: '#111827', padding: '10px', borderRadius: '8px', fontWeight: 600, textAlign: 'center', textDecoration: 'none' }} onClick={() => setMenuOpen(false)}>Sign In</Link>
+              <Link to="/signup" style={{ background: 'transparent', border: '1px solid #FACC15', color: '#FACC15', padding: '10px', borderRadius: '8px', fontWeight: 600, textAlign: 'center', textDecoration: 'none' }} onClick={() => setMenuOpen(false)}>Sign Up</Link>
+            </>
+          )}
+        </div>
       </div>
     </>
   );
