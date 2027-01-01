@@ -713,6 +713,18 @@ app.put('/api/users/:userId/cart', async (req, res) => {
   }
 });
 
+// User orders
+app.get('/api/users/:userId/orders', async (req, res) => {
+  try {
+    const user = await db.collection('users').findOne({ _id: new ObjectId(req.params.userId) });
+    if (!user) return res.status(404).json({ success: false, error: 'User not found' });
+    const orders = await db.collection('orders').find({ userEmail: user.email }).sort({ createdAt: -1 }).toArray();
+    res.json({ success: true, orders });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/users/:userId', async (req, res) => {
   try {
     const user = await db.collection('users').findOne({ _id: new ObjectId(req.params.userId) }, { projection: { passwordHash: 0, salt: 0 } });

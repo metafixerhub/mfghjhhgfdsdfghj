@@ -63,6 +63,9 @@ export const API = {
   getUser(userId) {
     return this.request('/api/users/' + encodeURIComponent(userId));
   },
+  getUserOrders(userId) {
+    return this.request('/api/users/' + encodeURIComponent(userId) + '/orders');
+  },
 
   // Admin
   adminLogin(username, password) {
