@@ -206,52 +206,102 @@ app.get('/api/orders/:orderId', async (req, res) => {
 // ---------------------------------------------------------------
 app.post('/api/payment/initiate', async (req, res) => {
   try {
-    const { orderId, amount, currency = 'INR', customerEmail, customerName, returnUrl } = req.body;
+    const { orderId, amount, customerEmail, customerName, returnUrl } = req.body;
     if (!orderId || !amount) {
-      return res.status(400).json({ success: false, error: 'Missing orderId or amount' });
+      return res.status(400).json({ success: false, error: 'Missing orderId or amount', errorId: 'ERR-ORDER' });
     }
     const apiKey = process.env.FAMGATEWAY_API_KEY;
-    if (!apiKey) {
-      return res.status(500).json({ success: false, error: 'API key not configured' });
+    if (!apiKey || apiKey === 'your_famgateway_api_key_here') {
+      return res.status(500).json({ success: false, error: 'FamGateway API key not configured on server', errorId: 'ERR-AUTH' });
     }
 
-    let paymentUrl = null;
-    try {
-      const payload = {
-        amount: parseFloat(amount),
-        order_id: orderId,
-        customer_name: customerName || 'Customer',
-        customer_email: customerEmail || 'customer@mythought.app',
-        redirect_url: returnUrl || `${process.env.API_BASE_URL || ''}/ordersuccess?orderId=${encodeURIComponent(orderId)}`,
-      };
-      const base = (process.env.FAMGATEWAY_BASE_URL || 'https://famgateway.in').replace(/\/$/, '');
-      const response = await fetch(
-        base + '/api/create-order',
-        { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey, 'X-Api-Key': apiKey }, body: JSON.stringify(payload) }
-      );
-      if (response.ok) {
-        const data = await response.json().catch(() => ({}));
-        paymentUrl = data.checkout_url || data.payment_url || data.url || data.redirect_url || data.qr_url || null;
-      }
-    } catch (e) {
-      console.warn('External gateway fetch failed, using internal UPI checkout fallback:', e.message);
+    const base = (process.env.FAMGATEWAY_BASE_URL || 'https://famgateway.in').replace(/\/$/, '').replace('://api.famgateway.in', '://famgateway.in');
+    const payload = {
+      amount: parseFloat(amount),
+      order_id: orderId,
+      customer_name: customerName || 'Customer',
+      customer_email: customerEmail || 'customer@mythought.app',
+      redirect_url: returnUrl || `${process.env.FRONTEND_URL || 'https://mythought-mt.vercel.app'}/ordersuccess?orderId=${encodeURIComponent(orderId)}`,
+    };
+
+    const response = await fetch(base + '/api/create-order', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey,
+        'X-Api-Key': apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const raw = await response.json().catch(() => ({}));
+    if (!response.ok || raw.status === 'error') {
+      console.error('FamGateway error:', response.status, raw);
+      return res.status(response.status >= 400 ? response.status : 502).json({
+        success: false,
+        error: raw.message || raw.error || 'FamGateway rejected the order',
+        errorId: 'ERR-GW-REJECTED',
+      });
     }
 
-    // Always fallback to direct success page - use RELATIVE path so frontend resolves on Vercel domain
-    if (!paymentUrl) {
-      paymentUrl = `/ordersuccess?orderId=${encodeURIComponent(orderId)}&paid=1`;
+    const d = raw.data || raw;
+    const paymentUrl = d.checkout_url || d.payment_url || d.url || d.redirect_url || null;
+    const gatewayOrderId = d.order_id || d.session_id || d.id || orderId;
+    const qrUrl = d.qr_url || null;
+    const upiIntent = d.upi_intent || null;
+    const upiId = d.upi_id || null;
+
+    if (!paymentUrl && !qrUrl) {
+      console.error('FamGateway unexpected response:', raw);
+      return res.status(502).json({
+        success: false,
+        error: 'FamGateway did not return a checkout URL or QR code',
+        errorId: 'ERR-NO-URL',
+      });
     }
 
-    await db.collection('payments').insertOne({ orderId, status: 'initiated', createdAt: new Date() }, { upsert: true });
-    res.json({ success: true, paymentUrl, sessionId: orderId });
+    await db.collection('payments').updateOne(
+      { orderId },
+      {
+        $set: {
+          orderId,
+          gatewayOrderId,
+          amount: parseFloat(amount),
+          paymentUrl,
+          qrUrl,
+          upiIntent,
+          upiId,
+          famGatewayResponse: raw,
+          status: 'initiated',
+          updatedAt: new Date(),
+        },
+        $setOnInsert: { createdAt: new Date() },
+      },
+      { upsert: true }
+    );
+
+    await db.collection('orders').updateOne(
+      { orderId },
+      { $set: { gatewayOrderId, updatedAt: new Date() } }
+    );
+
+    res.json({
+      success: true,
+      paymentUrl: paymentUrl || qrUrl,
+      checkoutUrl: paymentUrl,
+      qrUrl,
+      upiIntent,
+      upiId,
+      sessionId: gatewayOrderId,
+      payableAmount: d.payable_amount || amount,
+    });
   } catch (err) {
     console.error('Payment initiation error:', err.message);
-    // Even on error, return a valid fallback paymentUrl so checkout completes successfully
-    const host = (req.get('host') || '').replace(/\/$/, '');
-    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
-    const baseUrl = process.env.API_BASE_URL && !process.env.API_BASE_URL.includes('localhost') ? process.env.API_BASE_URL.replace(/\/$/, '') : `${proto}://${host}`;
-    const fallbackUrl = `${baseUrl}/ordersuccess?orderId=${encodeURIComponent(req.body.orderId || 'MT-TEST')}&paid=1`;
-    res.json({ success: true, paymentUrl: fallbackUrl, sessionId: req.body.orderId || 'MT-TEST' });
+    res.status(503).json({
+      success: false,
+      error: 'Payment gateway unavailable: ' + err.message,
+      errorId: 'ERR-GW-NETWORK',
+    });
   }
 });
 
@@ -270,16 +320,26 @@ app.post('/api/payment/webhook', async (req, res) => {
       }
     }
     const body = req.body || {};
-    const orderId = body.orderId || body.order_id || body.orderid;
-    const rawStatus = (body.status || body.payment_status || body.state || '').toString().toLowerCase();
-    const transactionId = body.transactionId || body.transaction_id || body.txn_id || body.txnid || null;
-    if (!orderId) return res.status(400).json({ success: false, error: 'Missing orderId' });
-    const status = ['success', 'paid', 'completed', 'captured'].includes(rawStatus) ? 'completed' : (rawStatus || 'completed');
+    const incomingOrderId = body.orderId || body.order_id || body.orderid || (body.data && body.data.order_id);
+    const rawStatus = (body.status || body.payment_status || body.state || (body.data && body.data.status) || '').toString().toLowerCase();
+    const transactionId = body.transactionId || body.transaction_id || body.txn_id || body.txnid || body.utr || (body.data && (body.data.utr || body.data.transaction_id)) || null;
+    if (!incomingOrderId) return res.status(400).json({ success: false, error: 'Missing orderId' });
+    const status = ['success', 'paid', 'completed', 'captured', 'verified'].includes(rawStatus) ? 'completed' : (rawStatus || 'pending');
+    const paymentFilter = { $or: [{ orderId: incomingOrderId }, { gatewayOrderId: incomingOrderId }] };
+    const existingPayment = await db.collection('payments').findOne(paymentFilter);
+    const resolvedOrderId = (existingPayment && existingPayment.orderId) || incomingOrderId;
     const updateData = { status, updatedAt: new Date(), transactionId, webhookPayload: body };
-    await db.collection('payments').updateOne({ orderId }, { $set: updateData }, { upsert: true });
-    await db.collection('orders').updateOne({ orderId }, { $set: { status, updatedAt: new Date(), transactionId } });
-    console.log('Webhook received for', orderId, '->', status);
-    res.json({ success: true, received: true });
+    await db.collection('payments').updateOne(
+      existingPayment ? { _id: existingPayment._id } : { orderId: resolvedOrderId },
+      { $set: updateData },
+      { upsert: true }
+    );
+    await db.collection('orders').updateOne(
+      { $or: [{ orderId: resolvedOrderId }, { gatewayOrderId: incomingOrderId }] },
+      { $set: { status, updatedAt: new Date(), transactionId } }
+    );
+    console.log('Webhook received for', incomingOrderId, '-> order', resolvedOrderId, 'status:', status);
+    res.json({ success: true, received: true, orderId: resolvedOrderId, status });
   } catch (err) {
     console.error('Webhook error:', err.message);
     res.status(500).json({ success: false, error: err.message });

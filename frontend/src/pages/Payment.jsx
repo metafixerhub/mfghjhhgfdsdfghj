@@ -2,18 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { API, showToast } from '../lib/api';
+import { API } from '../lib/api';
 
 export default function Payment() {
   const { user } = useAuth();
-  const { items, clearCart, total } = useCart();
+  const { clearCart, total } = useCart();
   const navigate = useNavigate();
   const cartTotal = typeof total === 'function' ? total() : (typeof total === 'number' ? total : 0);
   const orderId = new URLSearchParams(window.location.search).get('orderId');
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
-  const [paymentUrl, setPaymentUrl] = useState(null);
+  const [qrData, setQrData] = useState(null);
   const [error, setError] = useState('');
   const [errorId, setErrorId] = useState('');
 
@@ -39,47 +39,19 @@ export default function Payment() {
         customerName: order.userName || user.name,
         returnUrl: window.location.origin + '/ordersuccess?orderId=' + encodeURIComponent(order.orderId),
       });
-      if (payment && payment.paymentUrl) {
-        setPaymentUrl(payment.paymentUrl);
+      if (payment && payment.success && (payment.checkoutUrl || payment.paymentUrl)) {
         clearCart();
-        window.location.href = payment.paymentUrl;
+        setQrData(payment);
+        const target = payment.checkoutUrl || payment.paymentUrl;
+        window.location.href = target;
         return;
       }
       setErrorId('ERR-NO-URL');
-      setError('Payment gateway did not return a payment link. Please try again.');
+      setError((payment && payment.error) || 'Payment gateway did not return a payment link.');
     } catch (err) {
-      setErrorId('ERR-PAYMENT');
-      const msg = err.message || '';
-      let finalError = 'Payment initiation failed: ' + msg;
-      if (msg.includes('fetch failed') || msg.includes('Failed to fetch')) {
-        finalError = 'Payment gateway unreachable. Retrying with fallback...';
-        try {
-          const fallback = await API.initiatePayment({
-            orderId: order.orderId,
-            amount: order.totalAmount || cartTotal,
-            customerEmail: order.userEmail || user.email,
-            customerName: order.userName || user.name,
-            returnUrl: window.location.origin + '/ordersuccess?orderId=' + encodeURIComponent(order.orderId),
-          });
-          if (fallback && fallback.paymentUrl) {
-            clearCart();
-            window.location.href = fallback.paymentUrl;
-            return;
-          }
-        } catch (_) {}
-        clearCart();
-        window.location.href = '/ordersuccess?orderId=' + encodeURIComponent(order.orderId) + '&paid=1';
-        return;
-      } else if (msg.includes('500')) {
-        finalError = 'Server error. Please try again later.';
-      } else if (msg.includes('503')) {
-        finalError = 'Payment gateway temporarily unavailable.';
-      } else if (msg.includes('400')) {
-        finalError = 'Order validation failed.';
-      } else if (msg.includes('401') || msg.includes('403')) {
-        finalError = 'Payment authorization failed. Please check your session.';
-      }
-      setError(finalError);
+      const msg = err.message || 'Unknown error';
+      setErrorId(msg.includes('fetch') ? 'ERR-GW-NETWORK' : 'ERR-PAYMENT');
+      setError('Payment initiation failed: ' + msg);
     } finally {
       setProcessing(false);
     }
@@ -103,24 +75,35 @@ export default function Payment() {
           {(order.items || []).map((i, idx) => (
             <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
               <span>{i.name} × {i.qty}</span>
-              <span>₹{(i.price * i.qty).toFixed(2)}</span>
+              <span>₹{(Number(i.price) * Number(i.qty)).toFixed(2)}</span>
             </div>
           ))}
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 0', fontWeight: 700, fontSize: '1.1rem' }}>
             <span>Total</span>
-            <span style={{ color: 'var(--gold)' }}>₹{order.totalAmount?.toFixed(2)}</span>
+            <span style={{ color: 'var(--gold)' }}>₹{Number(order.totalAmount || 0).toFixed(2)}</span>
           </div>
         </div>
 
         <div className="card" style={{ padding: 24, textAlign: 'center' }}>
-          <h3 style={{ marginBottom: 16 }}>Pay via UPI</h3>
-          <p style={{ color: 'var(--text-dim)', marginBottom: 24 }}>Click the button below to proceed to the secure payment gateway.</p>
-          {error && <div style={{ color: 'var(--danger)', background: 'rgba(255,77,79,0.1)', padding: 12, borderRadius: 8, marginBottom: 16, fontSize: '0.9rem' }}>{error}</div>}
+          <h3 style={{ marginBottom: 16 }}>Pay via UPI (FamGateway)</h3>
+          <p style={{ color: 'var(--text-dim)', marginBottom: 24 }}>Click the button below to open the real FamGateway UPI QR scanner &amp; payment page.</p>
+          {error && (
+            <div style={{ color: '#ff6b6b', background: 'rgba(255,77,79,0.12)', padding: 12, borderRadius: 8, marginBottom: 16, fontSize: '0.9rem', border: '1px solid rgba(255,77,79,0.3)' }}>
+              {errorId && <strong style={{ display: 'block', marginBottom: 4 }}>[{errorId}]</strong>}
+              {error}
+            </div>
+          )}
+          {qrData && qrData.qrUrl && (
+            <div style={{ marginBottom: 20 }}>
+              <img src={qrData.qrUrl} alt="UPI QR Code" style={{ width: 220, height: 220, borderRadius: 12, background: '#fff', padding: 8 }} />
+              {qrData.upiId && <p style={{ marginTop: 8, color: 'var(--gold)' }}>UPI ID: {qrData.upiId}</p>}
+            </div>
+          )}
           <button className="btn btn--gold btn--full btn--lg" onClick={handlePay} disabled={processing}>
-            {processing ? 'Redirecting to payment...' : 'Pay ₹' + (order.totalAmount?.toFixed(2) || '0.00')}
+            {processing ? 'Opening FamGateway...' : 'Pay ₹' + Number(order.totalAmount || 0).toFixed(2)}
           </button>
           <p style={{ color: 'var(--text-dim)', fontSize: '0.8rem', marginTop: 16 }}>
-            You will be redirected to the secure payment page. Do not close this window.
+            You will be redirected to FamGateway to scan &amp; pay. Do not close this window.
           </p>
         </div>
       </div>
