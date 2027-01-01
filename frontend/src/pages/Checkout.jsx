@@ -6,7 +6,7 @@ import { API, showToast } from '../lib/api';
 
 export default function Checkout() {
   const { user } = useAuth();
-  const { items, removeItem, clearCart, total } = useCart();
+  const { items, removeItem, total } = useCart();
   const navigate = useNavigate();
   const cartTotal = typeof total === 'function' ? total() : (typeof total === 'number' ? total : 0);
 
@@ -37,29 +37,10 @@ export default function Checkout() {
       };
       const order = await API.createOrder(orderPayload);
       showToast('Order created: ' + order.orderId);
-      // Initiate UPI payment
-      try {
-        const payment = await API.initiatePayment({
-          orderId: order.orderId,
-          amount: cartTotal,
-          customerEmail: form.email || user.email,
-          customerName: form.name || user.name,
-          returnUrl: window.location.origin + '/ordersuccess?orderId=' + encodeURIComponent(order.orderId),
-        });
-        if (payment && payment.paymentUrl) {
-          clearCart();
-          window.location.href = payment.paymentUrl;
-          return;
-        }
-      } catch (payErr) {
-        console.warn('Payment initiation failed:', payErr.message);
-      }
-      // If payment gateway unavailable, still go to order success (pending)
-      clearCart();
-      window.location.href = '/ordersuccess?orderId=' + encodeURIComponent(order.orderId);
+      // Go to payment page (do NOT skip to success)
+      navigate('/payment?orderId=' + encodeURIComponent(order.orderId));
     } catch (err) {
       showToast('Checkout failed: ' + err.message, 'danger');
-    } finally {
       setProcessing(false);
     }
   };
@@ -85,7 +66,7 @@ export default function Checkout() {
                 <div className="form-group"><label>State</label><input type="text" className="form-control" name="state" value={form.state} onChange={handleChange} /></div>
                 <div className="form-group"><label>ZIP</label><input type="text" className="form-control" name="zip" value={form.zip} onChange={handleChange} /></div>
                 <div className="form-group"><label>Country</label><input type="text" className="form-control" name="country" value={form.country} onChange={handleChange} /></div>
-                <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={processing}>{processing ? 'Processing...' : 'Proceed to Payment'}</button>
+                <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={processing}>{processing ? 'Creating order...' : 'Proceed to Payment'}</button>
               </form>
             </div>
             <div className="order-summary">
