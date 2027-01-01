@@ -42,7 +42,7 @@ export default function Product() {
             )}
             <div style={{ display: 'flex', gap: 12 }}>
               <button className="btn btn--gold btn--lg" onClick={() => { addItem(product); showToast(product.name + ' added ✓'); }}>Add to Cart</button>
-              <Link to="/cart" className="btn btn--outline btn--lg">View Cart</Link>
+              <button className="btn btn--outline btn--lg" onClick={() => { addItem(product); navigate('/checkout'); }}>Buy Now</button>
             </div>
           </div>
         </div>

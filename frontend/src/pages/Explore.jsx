@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { API } from '../lib/api';
 import { showToast } from '../lib/api';
@@ -8,6 +8,7 @@ export default function Explore() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const { addItem } = useCart();
+  const navigate = useNavigate();
 
   useEffect(() => {
     API.getProducts()
@@ -31,7 +32,10 @@ export default function Explore() {
                   <p className="product-desc">{(p.description || '').slice(0, 120)}...</p>
                   <div className="product-footer">
                     <div className="price">₹{p.price}</div>
-                    <button className="btn btn--gold btn--sm" onClick={() => { addItem(p); showToast(p.name + ' added ✓'); }}>Add to Cart</button>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn btn--gold btn--sm" onClick={() => { addItem(p); showToast(p.name + ' added ✓'); }}>Add to Cart</button>
+                      <button className="btn btn--outline btn--sm" onClick={() => { addItem(p); navigate('/checkout'); }}>Buy Now</button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -42,3 +46,4 @@ export default function Explore() {
     </section>
   );
 }
+(no newline at end of file)
