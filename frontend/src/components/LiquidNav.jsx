@@ -13,6 +13,20 @@ const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', path: '/dashboard' },
 ];
 
+function makeBubbles(n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push({
+      id: i,
+      left: Math.random() * 100,
+      size: 3 + Math.random() * 6,
+      delay: Math.random() * 4,
+      duration: 3 + Math.random() * 3,
+    });
+  }
+  return out;
+}
+
 export default function LiquidNav() {
   const { user, signOut } = useAuth();
   const { count, items } = useCart();
@@ -22,6 +36,7 @@ export default function LiquidNav() {
   const [activeItem, setActiveItem] = useState(null);
   const navRef = useRef(null);
   const [mouse, setMouse] = useState({ x: 50, y: 50 });
+  const [bubbles] = useState(() => makeBubbles(14));
 
   const cartCount = typeof count === 'number' ? count : (items ? items.reduce((s, i) => s + (i.qty || 1), 0) : 0);
 
@@ -82,21 +97,91 @@ export default function LiquidNav() {
               overflow: 'hidden'
             }}
           >
+            {/* Static water surface layer (200-unit repeating path) */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 200 100"
+              preserveAspectRatio="none"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+                zIndex: 0,
+                opacity: 0.55
+              }}
+            >
+              <defs>
+                <linearGradient id="waterGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#FACC15" stopOpacity="0" />
+                  <stop offset="35%" stopColor="#FACC15" stopOpacity="0.35" />
+                  <stop offset="65%" stopColor="#FACC15" stopOpacity="0.35" />
+                  <stop offset="100%" stopColor="#FACC15" stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="waterGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#22D3EE" stopOpacity="0" />
+                  <stop offset="50%" stopColor="#22D3EE" stopOpacity="0.18" />
+                  <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M0,26 Q12.5,18 25,26 T50,26 T75,26 T100,26 T125,26 T150,26 T175,26 T200,26 V100 H0 Z"
+                fill="url(#waterGrad)"
+              />
+              <path
+                d="M0,40 Q25,32 50,40 T100,40 T150,40 T200,40 V100 H0 Z"
+                fill="url(#waterGrad2)"
+              />
+            </svg>
+
+            {/* Mouse-following yellow liquid glow */}
             <div
               aria-hidden="true"
               style={{
                 position: 'absolute',
                 left: mouse.x + '%',
                 top: mouse.y + '%',
-                width: '140px',
-                height: '140px',
+                width: '160px',
+                height: '160px',
                 transform: 'translate(-50%, -50%)',
-                background: 'radial-gradient(circle, rgba(250,204,21,0.40) 0%, rgba(250,204,21,0) 70%)',
+                background: 'radial-gradient(circle, rgba(250,204,21,0.45) 0%, rgba(250,204,21,0.12) 40%, rgba(250,204,21,0) 72%)',
                 pointerEvents: 'none',
-                transition: 'left 0.08s linear, top 0.08s linear',
-                zIndex: 0
+                transition: 'left 0.06s linear, top 0.06s linear',
+                zIndex: 0,
+                filter: 'blur(2px)'
               }}
             />
+
+            {/* Rising bubbles with sway */}
+            {bubbles.map((b) => (
+              <div
+                key={b.id}
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  left: b.left + '%',
+                  bottom: '-8px',
+                  width: b.size + 'px',
+                  height: b.size + 'px',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                  animation: 'bubbleRise ' + b.duration + 's ease-in ' + b.delay + 's infinite'
+                }}
+              >
+                <div
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(250,204,21,0.4))',
+                    boxShadow: '0 0 6px rgba(250,204,21,0.6)',
+                    animation: 'bubbleSway ' + (b.duration + 2) + 's ease-in-out ' + (b.delay + 1) + 's infinite alternate'
+                  }}
+                />
+              </div>
+            ))}
+
             <ul style={{ display: 'flex', listStyle: 'none', margin: 0, padding: 0, gap: '6px', alignItems: 'center', position: 'relative', zIndex: 1 }}>
               {NAV_ITEMS.map((item) => (
                 <li key={item.id} style={{ margin: 0 }}>
