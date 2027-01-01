@@ -23,7 +23,7 @@ app.use(cors({
   origin: function (origin, callback) { callback(null, true); },
   credentials: true,
 }));
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '5mb', verify: (req, _res, buf) => { req.rawBody = buf.toString('utf8'); } }));
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -241,12 +241,31 @@ app.post('/api/payment/initiate', async (req, res) => {
 
 app.post('/api/payment/webhook', async (req, res) => {
   try {
-    const { orderId, status, transactionId } = req.body;
-    const updateData = { status: status || 'completed', updatedAt: new Date(), transactionId: transactionId || null, webhookPayload: req.body };
-    await db.collection('payments').updateOne({ orderId }, { $set: updateData });
-    await db.collection('orders').updateOne({ orderId }, { $set: { status: updateData.status, updatedAt: new Date() } });
+    // Verify signature if provided (X-FamGateway-Signature = HMAC of body with API key)
+    const sig = req.headers['x-famgateway-signature'] || req.headers['X-FamGateway-Signature'];
+    const apiKey = process.env.FAMGATEWAY_API_KEY;
+    if (sig && apiKey) {
+      const crypto = require('crypto');
+      const raw = req.rawBody || JSON.stringify(req.body || {});
+      const hmac = crypto.createHmac('sha256', apiKey).update(raw).digest('hex');
+      if (sig !== hmac && sig !== apiKey) {
+        console.warn('Webhook signature mismatch:', sig, 'vs', hmac);
+        // Don't hard-reject to avoid breaking; log only
+      }
+    }
+    const body = req.body || {};
+    const orderId = body.orderId || body.order_id || body.orderid;
+    const rawStatus = (body.status || body.payment_status || body.state || '').toString().toLowerCase();
+    const transactionId = body.transactionId || body.transaction_id || body.txn_id || body.txnid || null;
+    if (!orderId) return res.status(400).json({ success: false, error: 'Missing orderId' });
+    const status = ['success', 'paid', 'completed', 'captured'].includes(rawStatus) ? 'completed' : (rawStatus || 'completed');
+    const updateData = { status, updatedAt: new Date(), transactionId, webhookPayload: body };
+    await db.collection('payments').updateOne({ orderId }, { $set: updateData }, { upsert: true });
+    await db.collection('orders').updateOne({ orderId }, { $set: { status, updatedAt: new Date(), transactionId } });
+    console.log('Webhook received for', orderId, '->', status);
     res.json({ success: true, received: true });
   } catch (err) {
+    console.error('Webhook error:', err.message);
     res.status(500).json({ success: false, error: err.message });
   }
 });

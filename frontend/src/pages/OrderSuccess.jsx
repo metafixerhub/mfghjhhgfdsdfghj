@@ -10,13 +10,24 @@ export default function OrderSuccess() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(!!orderId);
 
-  useEffect(() => {
+  const load = () => {
     if (!orderId) { setLoading(false); return; }
     API.getOrder(orderId)
       .then(d => setOrder(d.order || null))
       .catch(() => setOrder(null))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
   }, [orderId]);
+
+  // Re-check status after redirect (webhook may arrive slightly later)
+  useEffect(() => {
+    if (!orderId || loading) return;
+    const t = setTimeout(load, 6000);
+    return () => clearTimeout(t);
+  }, [orderId, loading]);
 
   if (loading) return <section className="section"><div className="container"><p>Loading...</p></div></section>;
   if (!order) return <section className="section"><div className="container"><h2>Order not found</h2><Link to="/explore" className="btn btn--gold">Continue Shopping</Link></div></section>;
