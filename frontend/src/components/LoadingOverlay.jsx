@@ -177,38 +177,6 @@ const LoadingLiquidFill = ({ size = 80, color = 'var(--mythought-accent)', class
   );
 };
 
-const LoadingFoldingCube = ({ size = 40, color = 'var(--mythought-accent)', className }) => {
-  const [state, setState] = useState({ rotation: 0 });
-
-  useEffect(() => {
-    let animationId;
-    const animate = () => {
-      setState(prev => {
-        const newRotation = (prev.rotation + 15) % 360;
-        return { rotation: newRotation };
-      });
-      animationId = requestAnimationFrame(animate);
-    };
-    animate();
-    return () => cancelAnimationFrame(animationId);
-  }, []);
-
-  return (
-    <div className={className} style={{
-      width: size, height: size,
-      position: 'relative',
-      transform: `rotateZ(${state.rotation}deg)`
-    }}>
-      <div className="sk-folding-cube">
-        <div className="sk-cube1 sk-cube"></div>
-        <div className="sk-cube2 sk-cube"></div>
-        <div className="sk-cube4 sk-cube"></div>
-        <div className="sk-cube3 sk-cube"></div>
-      </div>
-    </div>
-  );
-};
-
 const NumberCounter = ({
   endValue,
   duration = 2000,
@@ -254,7 +222,7 @@ const NumberCounter = ({
 
 export default function LoadingOverlay({
   show = true,
-  loaderType = 'folding-cube',
+  loaderType = 'dots',
   size = 80,
   onComplete,
 }) {
@@ -375,7 +343,6 @@ export default function LoadingOverlay({
           </p>
         </div>
       );
-    case 'folding-cube':
     default:
       return (
         <div
@@ -392,7 +359,7 @@ export default function LoadingOverlay({
             justifyContent: 'center',
           }}
         >
-          <LoadingFoldingCube size={size} color={Color} />
+          <LoadingDots size={size} color={Color} />
         </div>
       );
   }

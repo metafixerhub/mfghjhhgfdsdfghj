@@ -6,15 +6,6 @@ import LoadingOverlay from '../components/LoadingOverlay';
 
 const API_BASE = window.MT_API_BASE || 'https://mt-servid.onrender.com';
 
-const FALLBACK_PRODUCTS = [
-  { _id: 'p1', name: 'AI Prompt Library v2', category: 'AI Tools', price: 999, description: '500+ premium AI prompts across 12 use cases. Copy-paste and go.', badge: 'NEW' },
-  { _id: 'p2', name: 'Notion Starter Kit', category: 'Templates', price: 499, description: 'A complete Notion workspace for students and freelancers.', badge: 'BEST SELLER' },
-  { _id: 'p3', name: 'Design System — 200 Components', category: 'Design', price: 1499, description: '200+ UI components with Figma-ready design tokens.', badge: null },
-  { _id: 'p4', name: 'Business Template Pack', category: 'Business', price: 799, description: 'Pitch decks, proposals and financial models for founders.', badge: 'HOT' },
-  { _id: 'p5', name: 'eBook — Learn Web Development', category: 'eBooks', price: 299, description: 'A practical guide to building modern websites from scratch.', badge: null },
-  { _id: 'p6', name: 'Free — AI Writing Prompts', category: 'Free Resources', price: 0, description: '50 free AI writing prompts for content creators.', badge: 'FREE' },
-];
-
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -28,11 +19,9 @@ export default function Home() {
       .then((data) => {
         if (data.success && data.products && data.products.length > 0) {
           setProducts(data.products);
-        } else {
-          setProducts(FALLBACK_PRODUCTS);
         }
       })
-      .catch(() => setProducts(FALLBACK_PRODUCTS))
+      .catch(() => setProducts([]))
       .finally(() => setLoading(false));
   }, []);
 
@@ -46,16 +35,6 @@ export default function Home() {
       card.style.transform = `translate(${x}px, ${y}px) rotateY(${x / 2}deg) rotateX(${-y / 2}deg)`;
     });
   };
-
-  // Simulate price counter values for demo
-  const priceCounts = [
-    { id: 'p1', current: 999, end: 999 },
-    { id: 'p2', current: 499, end: 499 },
-    { id: 'p3', current: 1499, end: 1499 },
-    { id: 'p4', current: 799, end: 799 },
-    { id: 'p5', current: 299, end: 299 },
-    { id: 'p6', current: 0, end: 0 },
-  ];
 
   return (
     <>
@@ -116,29 +95,6 @@ export default function Home() {
               <h2 className="section-title">Featured <span className="gold">Products</span></h2>
               <p className="section-subtitle">Handpicked digital products to help you learn, create and grow.</p>
             </div>
-            {loading ? (
-              <p style={{ textAlign: 'center', color: 'var(--text-dim)' }}>Loading products...</p>
-            ) : (
-              <div className="products-grid">
-                {products.map((p) => (
-                  <Link key={p._id} to={`/product?id=${p._id}`} className="product-card" style={{ textDecoration: 'none' }}>
-                    <div className="product-thumb">{p.image ? <img src={p.image} alt={p.name} /> : <img src="/logo.jpg" alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}{p.badge ? <span className="product-badge">{p.badge}</span> : ''}</div>
-                    <div className="product-body">
-                      <div className="product-cat">{p.category}</div>
-                      <div className="product-title">{p.name}</div>
-                      <p className="product-desc">{(p.description || '').slice(0, 120)}...</p>
-                      <div className="product-footer">
-                        <div className="price">₹{p.totalPayable || p.price}</div>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button className="btn btn--gold btn--sm" onClick={() => { addItem(p); showToast(p.name + ' added ✓'); }}>Add to Cart</button>
-                          <button className="btn btn--outline btn--sm" onClick={() => { addItem(p); navigate('/checkout'); }}>Buy Now</button>
-                        </div>
-                      </div>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            )}
           </div>
         </section>
       </div>
