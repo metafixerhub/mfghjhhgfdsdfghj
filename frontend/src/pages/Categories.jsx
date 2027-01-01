@@ -56,7 +56,7 @@ export default function Categories() {
           {categories.map(c => (
             <div key={c.name} className="cat-card" style={{ position: 'relative', minHeight: 120, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)', padding: '20px', textAlign: 'center', color: 'var(--text)', transition: 'var(--transition-base)' }}>
               <div className="cat-icon" style={{ fontSize: '2rem', margin: '0 0 8px 0' }}>{c.icon}</div>
-              <h3 style={{ margin: '0 0 4px 0', fontSize: '1rem', color: 'var(--text-light)' }}>{c.name}</h3>
+              <h3 style={{ margin: '0 0 4px 0', fontSize: '1rem', color: 'var(--text-dark)' }}>{c.name}</h3>
               <p style={{ margin: '0', fontSize: '0.75rem', color: 'var(--text-dim)' }}>{counts(c.name)} products</p>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
                 <span style={{ color: 'var(--text-dim)', fontSize: '0.7rem' }}>→</span>

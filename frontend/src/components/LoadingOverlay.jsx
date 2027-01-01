@@ -328,7 +328,7 @@ export default function LoadingOverlay({
             flexDirection: 'column',
           }}
         >
-          <h2 style={{ color: 'var(--mythought-text-light)', margin: '0 0 var(--space-16)' }}>
+          <h2 style={{ color: 'var(--mythought-text-dark)', margin: '0 0 var(--space-16)' }}>
             MY-Thought™
           </h2>
           <NumberCounter

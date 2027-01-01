@@ -60,7 +60,7 @@ html {
 
 body.light-mode {
   background: var(--mythought-bg-light);
-  color: var(--mythought-text-light);
+  color: var(--mythought-text-dark);
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
   line-height: 1.6;
 }
@@ -317,7 +317,7 @@ html {
 
 body.light-mode {
   background: var(--mythought-bg-light);
-  color: var(--mythought-text-light);
+  color: var(--mythought-text-dark);
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
   line-height: 1.6;
 }
@@ -440,7 +440,7 @@ button:focus, a:focus, input:focus {
 .btn--outline {
   background: transparent;
   border: 2px solid var(--mythought-border-light);
-  color: var(--mythought-text-light);
+  color: var(--mythought-text-dark);
 }
 
 .btn--outline:hover {
@@ -927,7 +927,7 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 .footer-brand h3 { 
   margin: 0 0 var(--space-8); 
   font-size: 1.25rem; 
-  color: var(--mythought-text-light); 
+  color: var(--mythought-text-dark); 
 }
 
 .footer-brand .accent { color: var(--mythought-accent); }
@@ -935,7 +935,7 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 .footer-col h4 { 
   margin: 0 0 var(--space-12); 
   font-size: 0.875rem; 
-  color: var(--mythought-text-light); 
+  color: var(--mythought-text-dark); 
 }
 
 .footer-col a {
