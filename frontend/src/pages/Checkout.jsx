@@ -6,8 +6,13 @@ import { API, showToast } from '../lib/api';
 
 export default function Checkout() {
   const { user } = useAuth();
-  const { items, clearCart, total } = useCart();
+  const { items, clearCart, total, count } = useCart();
   const navigate = useNavigate();
+
+  // total is a function from CartContext — compute value safely
+  const cartTotal = typeof total === 'function' ? total() : (typeof total === 'number' ? total : 0);
+  const cartCount = typeof count === 'function' ? count() : 0;
+
   const [form, setForm] = useState({ name: user?.name || '', email: user?.email || '', phone: '', address: '', city: '', state: '', zip: '', country: 'India' });
   const [processing, setProcessing] = useState(false);
 
@@ -29,7 +34,7 @@ export default function Checkout() {
         userId: user.id || 'guest',
         userName: form.name || user.name || 'Guest',
         userEmail: form.email || user.email,
-        totalAmount: total,
+        totalAmount: cartTotal,
         paymentMethod: 'upi',
         items: items.map(i => ({ name: i.name, price: i.price, qty: i.qty })),
       };
@@ -39,7 +44,7 @@ export default function Checkout() {
       try {
         const payment = await API.initiatePayment({
           orderId: order.orderId,
-          amount: total,
+          amount: cartTotal,
           customerEmail: form.email || user.email,
           customerName: form.name || user.name,
           returnUrl: window.location.origin + '/ordersuccess?orderId=' + encodeURIComponent(order.orderId),
@@ -57,7 +62,6 @@ export default function Checkout() {
       window.location.href = '/ordersuccess?orderId=' + encodeURIComponent(order.orderId);
     } catch (err) {
       showToast('Checkout failed: ' + err.message, 'danger');
-    } finally {
       setProcessing(false);
     }
   };
@@ -89,8 +93,8 @@ export default function Checkout() {
             <div className="order-summary">
               <h3>Order Summary</h3>
               {items.map(i => <div className="row" key={i.id}><span>{i.name} × {i.qty}</span><span>₹{(i.price * i.qty).toFixed(2)}</span></div>)}
-              <div className="row"><span>Subtotal</span><span>₹{total.toFixed(2)}</span></div>
-              <div className="row total"><span>Total</span><span>₹{total.toFixed(2)}</span></div>
+              <div className="row"><span>Subtotal</span><span>₹{cartTotal.toFixed(2)}</span></div>
+              <div className="row total"><span>Total</span><span>₹{cartTotal.toFixed(2)}</span></div>
             </div>
           </div>
         )}
