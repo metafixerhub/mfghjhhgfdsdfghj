@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { API, showToast } from '../lib/api';
+import ProgressButton from '../components/ProgressButton.jsx';
 
 export default function Checkout() {
   const { user } = useAuth();
@@ -66,7 +67,7 @@ export default function Checkout() {
                 <div className="form-group"><label>State</label><input type="text" className="form-control" name="state" value={form.state} onChange={handleChange} /></div>
                 <div className="form-group"><label>ZIP</label><input type="text" className="form-control" name="zip" value={form.zip} onChange={handleChange} /></div>
                 <div className="form-group"><label>Country</label><input type="text" className="form-control" name="country" value={form.country} onChange={handleChange} /></div>
-                <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={processing}>{processing ? 'Creating order...' : 'Proceed to Payment'}</button>
+                <ProgressButton type="submit" className="btn btn--gold btn--full btn--lg" loading={processing} loadingText="Creating order...">Proceed to Payment</ProgressButton>
               </form>
             </div>
             <div className="order-summary">

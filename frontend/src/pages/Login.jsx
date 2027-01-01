@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import ProgressButton from '../components/ProgressButton.jsx';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -57,9 +58,7 @@ export default function Login() {
                 Forgot Password?
               </Link>
             </div>
-            <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={false}>
-              Sign In
-            </button>
+            <ProgressButton type="submit" className="btn btn--gold btn--full btn--lg" loading={false}>Sign In</ProgressButton>
           </form>
           <p className="text-center mt-40" style={{ color: 'var(--text-dim)', fontSize: '0.9rem', marginTop: 24 }}>
             Don't have an account? <Link to="/signup" style={{ color: 'var(--accent)' }}>Create one</Link>

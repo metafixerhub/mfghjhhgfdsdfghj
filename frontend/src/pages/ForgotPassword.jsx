@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { API, showToast } from '../lib/api.js';
+import ProgressButton from '../components/ProgressButton.jsx';
 
 export default function ForgotPassword() {
   const [step, setStep] = useState(1); // 1: email, 2: otp + new password
@@ -113,9 +114,7 @@ export default function ForgotPassword() {
                 <label>Email Address</label>
                 <input type="email" className="form-control" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" required />
               </div>
-              <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={loading}>
-                {loading ? 'Sending OTP...' : 'Send OTP to Email'}
-              </button>
+              <ProgressButton type="submit" className="btn btn--gold btn--full btn--lg" loading={loading} loadingText="Sending OTP...">Send OTP to Email</ProgressButton>
               <div style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-dim)', marginTop: 8 }}>
                 Or <Link to="/login" style={{ color: 'var(--accent)' }}>sign in with old password</Link>
               </div>
@@ -134,9 +133,7 @@ export default function ForgotPassword() {
                 <label>Confirm Password</label>
                 <input type="password" className="form-control" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
               </div>
-              <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={loading || otp.length < 6}>
-                {loading ? 'Resetting...' : 'Reset Password'}
-              </button>
+              <ProgressButton type="submit" className="btn btn--gold btn--full btn--lg" loading={loading} loadingText="Resetting...">Reset Password</ProgressButton>
               <div style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-dim)' }}>
                 {countdown > 0 ? `Resend in ${countdown}s` : <button type="button" onClick={requestOtp} style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>Resend OTP</button>}
               </div>
@@ -165,9 +162,7 @@ export default function ForgotPassword() {
                   <label>Confirm New Password</label>
                   <input type="password" className="form-control" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
                 </div>
-                <button type="submit" className="btn btn--outline btn--full btn--lg" disabled={loading}>
-                  {loading ? 'Changing...' : 'Change Password'}
-                </button>
+                <ProgressButton type="submit" className="btn btn--outline btn--full btn--lg" loading={loading} loadingText="Changing...">Change Password</ProgressButton>
               </form>
             </div>
           )}

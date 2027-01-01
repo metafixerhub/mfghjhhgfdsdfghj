@@ -40,7 +40,7 @@ export default function AdminLogin() {
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div className="form-group"><label>Username</label><input type="text" className="form-control" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Admin username" required /></div>
             <div className="form-group"><label>Password</label><input type="password" className="form-control" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required /></div>
-            <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</button>
+            <ProgressButton type="submit" className="btn btn--gold btn--full btn--lg" loading={loading} loadingText="Signing in...">Sign In</ProgressButton>
           </form>
           <p className="text-center mt-40" style={{ color: 'var(--grey-soft)', fontSize: '0.85rem', marginTop: 24 }}>
             <Link to="/" style={{ color: 'var(--gold)' }}>Back to site</Link>

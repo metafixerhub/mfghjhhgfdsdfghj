@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { API, showToast } from '../lib/api';
+import ProgressButton from '../components/ProgressButton.jsx';
 
 export default function WebsiteManagement() {
   const token = localStorage.getItem('mt_admin_token');
@@ -69,7 +70,7 @@ export default function WebsiteManagement() {
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Use the All Products page to set badges and publish products. Featured items are determined by the order in the database.</p>
           </div>
 
-          <button type="submit" className="btn btn--gold btn--lg" disabled={saving}>{saving ? 'Saving...' : 'Save Settings'}</button>
+          <ProgressButton type="submit" className="btn btn--gold btn--lg btn--full" loading={saving} loadingText="Saving...">Save Settings</ProgressButton>
         </form>
       </div>
     </section>

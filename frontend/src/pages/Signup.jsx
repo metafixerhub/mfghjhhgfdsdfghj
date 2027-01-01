@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { API, showToast } from '../lib/api.js';
+import ProgressButton from '../components/ProgressButton.jsx';
 
 export default function Signup() {
   const [step, setStep] = useState(1); // 1: details, 2: otp
@@ -94,9 +95,7 @@ export default function Signup() {
                 <label>Password</label>
                 <input type="password" className="form-control" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
               </div>
-              <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={loading}>
-                {loading ? 'Sending OTP...' : 'Send OTP to Email'}
-              </button>
+              <ProgressButton type="submit" className="btn btn--gold btn--full btn--lg" loading={loading} loadingText="Sending OTP...">Send OTP to Email</ProgressButton>
             </form>
           ) : (
             <form onSubmit={verifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -104,9 +103,7 @@ export default function Signup() {
                 <label>Enter OTP</label>
                 <input type="text" inputMode="numeric" maxLength={6} className="form-control" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))} placeholder="6-digit code" required />
               </div>
-              <button type="submit" className="btn btn--gold btn--full btn--lg" disabled={loading || otp.length < 6}>
-                {loading ? 'Verifying...' : 'Verify & Create Account'}
-              </button>
+              <ProgressButton type="submit" className="btn btn--gold btn--full btn--lg" loading={loading} loadingText="Verifying...">Verify & Create Account</ProgressButton>
               <div style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-dim)' }}>
                 {countdown > 0 ? `Resend in ${countdown}s` : <button type="button" onClick={resendOtp} style={{ color: 'var(--accent)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}>Resend OTP</button>}
               </div>
