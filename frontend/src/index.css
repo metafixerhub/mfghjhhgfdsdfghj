@@ -227,6 +227,88 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 
 .grid { display: grid; gap: var(--space-16); }
 
+/* ─── Liquid Navigation ─── */
+.liquid-nav-container {
+  background: var(--mythought-bg-dark);
+  border-bottom: 1px solid var(--mythought-border-dark);
+  backdrop-filter: blur(10px);
+}
+
+/* Desktop nav: base list */
+.liquid-nav ul {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+}
+
+.liquid-nav li {
+  display: flex;
+}
+
+.liquid-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-full);
+  background: transparent;
+  border: none;
+  color: var(--mythought-text-dark);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  overflow: hidden;
+  transition: color var(--transition-base);
+}
+
+/* Yellow liquid fill layer */
+.liquid-nav-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(180deg, #FFD84D 0%, #FFC800 45%, #E0A800 100%);
+  border-radius: var(--radius-full);
+  z-index: 0;
+  opacity: 0;
+  transition: width var(--transition-base) ease, opacity var(--transition-base) ease;
+}
+
+.liquid-nav-item .liquid-nav-label {
+  position: relative;
+  z-index: 1;
+  color: #000000;
+}
+
+.liquid-nav-item.active .liquid-nav-fill,
+.liquid-nav-item:hover .liquid-nav-fill {
+  width: 100%;
+  opacity: 1;
+}
+
+.liquid-nav-item.active .liquid-nav-label,
+.liquid-nav-item:hover .liquid-nav-label {
+  color: #000000;
+}
+
+/* Mobile nav */
+.mobile-nav { display: none; }
+
+@media (max-width: 900px) {
+  .liquid-nav { display: none; }
+  .mobile-nav { display: flex; align-items: center; gap: var(--space-8); }
+}
+
+/* Mobile drawer panel */
+.mobile-drawer-panel { background: var(--mythought-bg-dark); }
+.mobile-drawer-panel .icon-btn { color: var(--mythought-text-dark); }
+
+
 /* ─── Base Body & Global ─── */
 html { 
   scroll-behavior: smooth; 
@@ -400,6 +482,88 @@ p { margin: 0 0 var(--space-4); color: var(--mythought-text-dim); font-size: 0.8
 .section { padding: var(--space-48) 0; }
 
 .grid { display: grid; gap: var(--space-16); }
+
+/* ─── Liquid Navigation ─── */
+.liquid-nav-container {
+  background: var(--mythought-bg-dark);
+  border-bottom: 1px solid var(--mythought-border-dark);
+  backdrop-filter: blur(10px);
+}
+
+/* Desktop nav: base list */
+.liquid-nav ul {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+}
+
+.liquid-nav li {
+  display: flex;
+}
+
+.liquid-nav-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-full);
+  background: transparent;
+  border: none;
+  color: var(--mythought-text-dark);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  overflow: hidden;
+  transition: color var(--transition-base);
+}
+
+/* Yellow liquid fill layer */
+.liquid-nav-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(180deg, #FFD84D 0%, #FFC800 45%, #E0A800 100%);
+  border-radius: var(--radius-full);
+  z-index: 0;
+  opacity: 0;
+  transition: width var(--transition-base) ease, opacity var(--transition-base) ease;
+}
+
+.liquid-nav-item .liquid-nav-label {
+  position: relative;
+  z-index: 1;
+  color: #000000;
+}
+
+.liquid-nav-item.active .liquid-nav-fill,
+.liquid-nav-item:hover .liquid-nav-fill {
+  width: 100%;
+  opacity: 1;
+}
+
+.liquid-nav-item.active .liquid-nav-label,
+.liquid-nav-item:hover .liquid-nav-label {
+  color: #000000;
+}
+
+/* Mobile nav */
+.mobile-nav { display: none; }
+
+@media (max-width: 900px) {
+  .liquid-nav { display: none; }
+  .mobile-nav { display: flex; align-items: center; gap: var(--space-8); }
+}
+
+/* Mobile drawer panel */
+.mobile-drawer-panel { background: var(--mythought-bg-dark); }
+.mobile-drawer-panel .icon-btn { color: var(--mythought-text-dark); }
+
 
 /* ─── Mobile Header - Fixed Overflow ─── */
 .site-header {

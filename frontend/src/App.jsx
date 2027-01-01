@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, useNavigate } from 'react-router-dom';
 import Header from './components/Header.jsx';
+import LiquidNav from './components/LiquidNav.jsx';
 import Footer from './components/Footer.jsx';
 import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
@@ -43,7 +44,7 @@ export default function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <Header />
+        <LiquidNav />
         <main>
           <Routes>
             <Route path="/" element={<Home />} />

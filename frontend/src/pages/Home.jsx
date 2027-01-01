@@ -74,15 +74,15 @@ export default function Home() {
               </div>
               <div className="hero-visual">
                 <div className="floating-card floating-card--1">
-                  <div style={{ fontSize: '2rem' }}>📱</div>
+                  <img src="/logo.jpg" alt="MYThought" style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover' }} />
                   <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Mobile Ready</div>
                 </div>
                 <div className="floating-card floating-card--2">
-                  <div style={{ fontSize: '2rem' }}>💳</div>
+                  <img src="/logo.jpg" alt="MYThought" style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover' }} />
                   <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Secure Payments</div>
                 </div>
                 <div className="floating-card floating-card--3">
-                  <div style={{ fontSize: '2rem' }}>🚀</div>
+                  <img src="/logo.jpg" alt="MYThought" style={{ width: 48, height: 48, borderRadius: 8, objectFit: 'cover' }} />
                   <div style={{ fontSize: '0.85rem', fontWeight: 700, marginTop: 8 }}>Instant Delivery</div>
                 </div>
               </div>
@@ -97,12 +97,12 @@ export default function Home() {
               <p className="section-subtitle">Find exactly what you need — from AI tools to design templates.</p>
             </div>
             <div className="categories-grid">
-              <Link to="/explore?cat=ai" className="cat-card"><div className="cat-icon">🤖</div><h3>AI Tools</h3><span className="cat-count">12 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=design" className="cat-card"><div className="cat-icon">🎨</div><h3>Design</h3><span className="cat-count">8 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=templates" className="cat-card"><div className="cat-icon">📄</div><h3>Templates</h3><span className="cat-count">15 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=ebooks" className="cat-card"><div className="cat-icon">📖</div><h3>eBooks</h3><span className="cat-count">6 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=business" className="cat-card"><div className="cat-icon">💼</div><h3>Business</h3><span className="cat-count">4 products</span><span className="cat-arrow">→</span></Link>
-              <Link to="/explore?cat=free" className="cat-card"><div className="cat-icon">🆓</div><h3>Free Resources</h3><span className="cat-count">10 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=ai" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="AI Tools" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>AI Tools</h3><span className="cat-count">12 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=design" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="Design" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>Design</h3><span className="cat-count">8 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=templates" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="Templates" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>Templates</h3><span className="cat-count">15 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=ebooks" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="eBooks" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>eBooks</h3><span className="cat-count">6 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=business" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="Business" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>Business</h3><span className="cat-count">4 products</span><span className="cat-arrow">→</span></Link>
+              <Link to="/explore?cat=free" className="cat-card"><div className="cat-icon"><img src="/logo.jpg" alt="Free Resources" style={{ width: 40, height: 40, borderRadius: 6, objectFit: 'cover' }} /></div><h3>Free Resources</h3><span className="cat-count">10 products</span><span className="cat-arrow">→</span></Link>
             </div>
           </div>
         </section>
@@ -119,7 +119,7 @@ export default function Home() {
               <div className="products-grid">
                 {products.map((p) => (
                   <Link key={p._id} to={`/product?id=${p._id}`} className="product-card" style={{ textDecoration: 'none' }}>
-                    <div className="product-thumb">{p.image ? <img src={p.image} alt={p.name} /> : '📦'}{p.badge ? <span className="product-badge">{p.badge}</span> : ''}</div>
+                    <div className="product-thumb">{p.image ? <img src={p.image} alt={p.name} /> : <img src="/logo.jpg" alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}{p.badge ? <span className="product-badge">{p.badge}</span> : ''}</div>
                     <div className="product-body">
                       <div className="product-cat">{p.category}</div>
                       <div className="product-title">{p.name}</div>
