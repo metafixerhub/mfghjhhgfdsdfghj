@@ -21,6 +21,7 @@ export default function LiquidNav() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeItem, setActiveItem] = useState(null);
   const navRef = useRef(null);
+  const [mouse, setMouse] = useState({ x: 50, y: 50 });
 
   const cartCount = typeof count === 'number' ? count : (items ? items.reduce((s, i) => s + (i.qty || 1), 0) : 0);
 
@@ -28,6 +29,13 @@ export default function LiquidNav() {
     const found = NAV_ITEMS.find((n) => n.path === location.pathname || (n.path.includes('?') && location.search.includes(n.path.split('?')[1])));
     setActiveItem(found ? found.id : null);
   }, [location.pathname, location.search]);
+
+  const handleMouseMove = (e) => {
+    const rect = navRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setMouse({ x, y });
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -57,13 +65,43 @@ export default function LiquidNav() {
             <span>MY</span><span className="accent" style={{ color: '#FACC15' }}>Thought</span>
           </Link>
 
-          {/* Desktop nav with liquid yellow fill & liquid glass effect */}
-          <nav className="nav-links liquid-nav" ref={navRef} style={{ display: 'flex', gap: '4px', background: 'rgba(25, 23, 19, 0.6)', padding: '6px 12px', borderRadius: '99px', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <ul style={{ display: 'flex', listStyle: 'none', margin: 0, padding: 0, gap: '6px', alignItems: 'center' }}>
+          <nav
+            className="nav-links liquid-nav"
+            ref={navRef}
+            onMouseMove={handleMouseMove}
+            style={{
+              position: 'relative',
+              display: 'flex',
+              gap: '4px',
+              background: 'rgba(25, 23, 19, 0.55)',
+              backdropFilter: 'blur(18px)',
+              WebkitBackdropFilter: 'blur(18px)',
+              padding: '6px 12px',
+              borderRadius: '99px',
+              border: '1px solid rgba(255,255,255,0.06)',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: mouse.x + '%',
+                top: mouse.y + '%',
+                width: '140px',
+                height: '140px',
+                transform: 'translate(-50%, -50%)',
+                background: 'radial-gradient(circle, rgba(250,204,21,0.40) 0%, rgba(250,204,21,0) 70%)',
+                pointerEvents: 'none',
+                transition: 'left 0.08s linear, top 0.08s linear',
+                zIndex: 0
+              }}
+            />
+            <ul style={{ display: 'flex', listStyle: 'none', margin: 0, padding: 0, gap: '6px', alignItems: 'center', position: 'relative', zIndex: 1 }}>
               {NAV_ITEMS.map((item) => (
                 <li key={item.id} style={{ margin: 0 }}>
                   <button
-                    className={`liquid-nav-item ${activeItem === item.id ? 'active' : ''}`}
+                    className={'liquid-nav-item ' + (activeItem === item.id ? 'active' : '')}
                     onClick={() => handleItemClick(item.path)}
                     style={{
                       background: activeItem === item.id ? '#FACC15' : 'transparent',
@@ -75,11 +113,12 @@ export default function LiquidNav() {
                       fontWeight: 500,
                       cursor: 'pointer',
                       transition: 'all 0.2s ease',
-                      whiteSpace: 'nowrap'
+                      whiteSpace: 'nowrap',
+                      position: 'relative'
                     }}
                   >
                     <span className="liquid-nav-label">
-                      {item.id === 'cart' ? `Cart (${cartCount})` : item.label}
+                      {item.id === 'cart' ? 'Cart (' + cartCount + ')' : item.label}
                     </span>
                   </button>
                 </li>
@@ -87,11 +126,10 @@ export default function LiquidNav() {
             </ul>
           </nav>
 
-          {/* Auth buttons */}
           <div className="nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             {user ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ color: '#F8FAFC', fontWeight: 600, fontSize: '0.85rem' }}>{user.email?.split('@')[0] || user.name}</span>
+                <span style={{ color: '#F8FAFC', fontWeight: 600, fontSize: '0.85rem' }}>{user.email ? user.email.split('@')[0] : user.name}</span>
                 <button onClick={handleSignOut} className="btn btn--outline btn--sm" style={{ borderColor: 'rgba(255,255,255,0.2)', color: '#F8FAFC' }}>Sign Out</button>
               </div>
             ) : (
@@ -102,7 +140,6 @@ export default function LiquidNav() {
             )}
           </div>
 
-          {/* Mobile hamburger */}
           <div className="mobile-nav" style={{ display: 'none' }}>
             <button className="hamburger" onClick={() => setMenuOpen(!menuOpen)} aria-label="Menu" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '1.5rem', cursor: 'pointer' }}>
               ☰
@@ -111,8 +148,7 @@ export default function LiquidNav() {
         </div>
       </header>
 
-      {/* Mobile Drawer */}
-      <div className={`mobile-drawer ${menuOpen ? 'open' : ''}`} style={{
+      <div className={'mobile-drawer ' + (menuOpen ? 'open' : '')} style={{
         position: 'fixed',
         top: 0,
         right: menuOpen ? 0 : '-100%',
@@ -134,7 +170,7 @@ export default function LiquidNav() {
         <button onClick={() => setMenuOpen(false)} style={{ position: 'absolute', top: 20, right: 20, background: 'none', border: 'none', color: '#fff', fontSize: '1.5rem', cursor: 'pointer' }}>✕</button>
         {NAV_ITEMS.map((item) => (
           <Link key={item.id} to={item.path} style={{ color: '#F8FAFC', fontSize: '1.1rem', fontWeight: 500, textDecoration: 'none', padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }} onClick={() => setMenuOpen(false)}>
-            {item.id === 'cart' ? `Shopping Cart (${cartCount})` : item.label}
+            {item.id === 'cart' ? 'Shopping Cart (' + cartCount + ')' : item.label}
           </Link>
         ))}
         <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
