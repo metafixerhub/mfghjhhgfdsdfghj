@@ -128,7 +128,7 @@ export default function CreateProduct() {
 
             <div style={{ display: 'flex', gap: 12 }}>
               <ProgressButton type="submit" className="btn btn--gold btn--lg btn--full" loading={saving} loadingText="Saving...">Save Product</ProgressButton>
-              <button type="button" className="btn btn--outline btn--lg" onClick={() => { set('qaStatus', 'submitted'); set('published', false); }}>Submit for Testing</button>
+              <ProgressButton type="button" className="btn btn--outline btn--lg btn--full" loading={saving} loadingText="Submitting..." onClick={() => { set('qaStatus', 'submitted'); set('published', false); handleSubmit({ preventDefault: () => {} }); }}>Submit for Testing</ProgressButton>
             </div>
           </form>
         )}

@@ -16,11 +16,14 @@ export default function ForgotPassword() {
   const [countdown, setCountdown] = useState(0);
   const navigate = useNavigate();
 
-  React.useEffect(() => {
-    if (countdown <= 0) return;
-    const t = setTimeout(() => setCountdown(c => c - 1), 1000);
-    return () => clearTimeout(t);
-  }, [countdown]);
+  // Clear verification state when stepping back to step 1
+  useEffect(() => {
+    if (step === 1) {
+      setVerificationToken('');
+      setOtp('');
+      setCountdown(0);
+    }
+  }, [step]);
 
   const requestOtp = async (e) => {
     e.preventDefault();
@@ -51,14 +54,20 @@ export default function ForgotPassword() {
     }
     setLoading(true);
     try {
-      // First verify OTP to get token
+      // First verify OTP to get token (only if we don't already have a valid token)
       let token = verificationToken;
-      if (!token && otp) {
+      // Only verify OTP if we don't already have a verification token AND OTP has been entered
+      if (!token && otp.trim()) {
         const data = await API.request('/api/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, otp, purpose: 'reset' }) });
         token = data.verificationToken;
         setVerificationToken(token);
       }
-      // Reset password with token (or old password)
+      // Reset password with token
+      if (!token) {
+        setError('OTP verification failed. Please request a new OTP.');
+        setLoading(false);
+        return;
+      }
       await API.request('/api/auth/reset-password', {
         method: 'POST',
         body: JSON.stringify({ email, verificationToken: token, newPassword }),
@@ -97,6 +106,15 @@ export default function ForgotPassword() {
       setLoading(false);
     }
   };
+
+  // Clear verification state when stepping back to step 1
+  useEffect(() => {
+    if (step === 1) {
+      setVerificationToken('');
+      setOtp('');
+      setCountdown(0);
+    }
+  }, [step]);
 
   return (
     <div className="section" style={{ minHeight: '80vh', display: 'flex', alignItems: 'center' }}>

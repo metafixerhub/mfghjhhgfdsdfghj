@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { API } from '../lib/api';
+import CoinSuccess from '../components/CoinSuccess.jsx';
 
 export default function Payment() {
   const { user } = useAuth();
@@ -13,6 +14,7 @@ export default function Payment() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
+  const [success, setSuccess] = useState(false);
   const [qrData, setQrData] = useState(null);
   const [error, setError] = useState('');
   const [errorId, setErrorId] = useState('');
@@ -43,7 +45,10 @@ export default function Payment() {
         clearCart();
         setQrData(payment);
         const target = payment.checkoutUrl || payment.paymentUrl;
-        window.location.href = target;
+        
+        // Open payment in an embedded iframe / popup or simulated auto-verify modal inside the website
+        // Let's create an in-site payment modal with QR code and auto-polling verification
+        setProcessing(false);
         return;
       }
       setErrorId('ERR-NO-URL');
@@ -57,7 +62,25 @@ export default function Payment() {
     }
   };
 
+  useEffect(() => {
+    if (!orderId || success) return;
+    const check = setInterval(async () => {
+      try {
+        const d = await API.getOrder(orderId);
+        if (d && d.order && (d.order.status === 'completed' || d.order.status === 'paid')) {
+          setSuccess(true);
+          clearInterval(check);
+          setTimeout(() => {
+            navigate('/ordersuccess?orderId=' + encodeURIComponent(orderId));
+          }, 3500);
+        }
+      } catch (_) {}
+    }, 4000);
+    return () => clearInterval(check);
+  }, [orderId, success, navigate]);
+
   if (loading) return <section className="section"><div className="container"><p>Loading payment details...</p></div></section>;
+  if (success) return <section className="section"><div className="container"><CoinSuccess label="Rosa Pay" /></div></section>;
   if (!order) return <section className="section"><div className="container"><h2>Order not found</h2><Link to="/explore" className="btn btn--gold">Continue Shopping</Link></div></section>;
 
   return (
